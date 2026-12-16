@@ -81,8 +81,8 @@ jobs:
 
   macos:
     # there is no native cat for macOS yet: the Electron version, for Apple Silicon and Intel.
-    # macos-14 (Apple Silicon): macos-latest sat in the queue for many minutes
-    runs-on: macos-14
+    # macos-15 (Apple Silicon): macos-latest sat in the queue for many minutes, macos-14 is retired
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
