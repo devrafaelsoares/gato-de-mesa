@@ -366,10 +366,16 @@ Pt CatRenderer::pawTarget(Paw paw, const Pose& pose, double now) const {
 }
 
 /** 0..1: how far the head has sunk in its nodding-off cycle; a slow sink, then a quick jerk awake */
-double CatRenderer::nod(double drowsy, double now) const {
-  if (drowsy < 0.35) return 0;
+double CatRenderer::nod(double drowsy, double now) {
+  const double dt = nodAt_ < 0 ? 0 : std::clamp(now - nodAt_, 0.0, 250.0);
+  nodAt_ = now;
+  if (drowsy < 0.35) {
+    nodPhase_ = 0;
+    return 0;
+  }
   const double period = 4800 - drowsy * 1200;
-  const double p = std::fmod(now, period) / period;
+  nodPhase_ = std::fmod(nodPhase_ + dt / period, 1.0);
+  const double p = nodPhase_;
   const double sink = p < 0.82 ? std::pow(p / 0.82, 2.2) : std::max(0.0, 1 - (p - 0.82) / 0.05);
   return sink * std::min(1.0, (drowsy - 0.35) / 0.4);
 }
@@ -773,8 +779,11 @@ void CatRenderer::drawArm(Image& frame, Paw paw, const Mat& m, const Mask* clip)
   std::vector<Pt> outline = a;
   outline.insert(outline.end(), b.rbegin(), b.rend());
   Path limb;
-  // a rounded shoulder on top, and a round start: reaching far, the leg's square end would poke out as corners
-  limb.polygon(outline).ellipse(s.x, s.y + 6, 9.5, 10).ellipse(s.x, s.y, 10, 10);
+  // a round start exactly as wide as the leg there, so its sides run into it without a bump or a corner
+  limb.polygon(outline).ellipse(s.x, s.y, 10, 10);
+  // the leg's direction where it meets the paw: the curve's end, not the straight line from the shoulder
+  const double endTurn = std::atan2(p.y - c.y, p.x - c.x);
+  const Pt dir{std::cos(endTurn), std::sin(endTurn)};
 
   // fur, then the paw color fading in: a crisp sock, or Siamese points darkening slowly
   const uint32_t pawRgb = pawColor(skin_);
@@ -782,20 +791,22 @@ void CatRenderer::drawArm(Image& frame, Paw paw, const Mat& m, const Mask* clip)
   const bool pointed = skin_.pattern == Pattern::Pointed;
   const double from = pointed ? std::max(0.15, 1 - POINT_LENGTH / len) : std::max(0.3, 1 - SOCK_LENGTH / len);
   const double span = pointed ? std::min(0.6, 10 / len) : 2 / len;
-  const Pt ga{s.x + (p.x - s.x) * from, s.y + (p.y - s.y) * from};
-  const Pt gb{s.x + (p.x - s.x) * (from + span), s.y + (p.y - s.y) * (from + span)};
+  // measured back from the paw along the wrist, so the sock's edge sits square across it
+  const Pt ga{p.x - dir.x * len * (1 - from), p.y - dir.y * len * (1 - from)};
+  const Pt gb{p.x - dir.x * len * (1 - from - span), p.y - dir.y * len * (1 - from - span)};
   const Shader shade = linearGradient(m, ga, gb, premul(skin_.body), premul(pawRgb));
   fillUnits(frame, limb, m, 0, clip, &shade);
   // legs read as legs: a faint edge where they cross the body
   const uint32_t edge = premul(mixRgb(skin_.body, 0xffffff, 0.24), 0.8);
-  strokeUnits(frame, a, 1.1, m, edge, clip);
-  strokeUnits(frame, b, 1.1, m, edge, clip);
+  // from a little below the shoulder, so the round start stays clean
+  strokeUnits(frame, std::vector<Pt>(a.begin() + 2, a.end()), 1.1, m, edge, clip);
+  strokeUnits(frame, std::vector<Pt>(b.begin() + 2, b.end()), 1.1, m, edge, clip);
 
   // the paw is the leg's rounded end, pointing along it; it squashes while it presses, more on a hard Enter
   const bool pressing = pressing_[i];
   const double sx = pressing && slamming_ ? 1.14 : pressing ? 1 : 0.86;
   const double sy = pressing && slamming_ ? 0.7 : pressing ? 0.83 : 1;
-  const double turn = std::atan2(p.y - s.y, p.x - s.x) * 180 / PI - 90;
+  const double turn = endTurn * 180 / PI - 90;
   const Mat pad = m * Mat::translate(p.x, p.y) * Mat::rotate(turn) * Mat::scale(sx, sy);
   Path shape;
   // a domed top, so the sock meets the leg in a curve instead of a straight cut

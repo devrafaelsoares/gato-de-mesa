@@ -61,7 +61,10 @@ class CatRenderer {
   Pt toWorld(Pt p) const;
   std::optional<int> keyFor(Paw paw, const Pose& pose) const;
   std::optional<double> keyX(Paw paw, const Pose& pose) const;
-  double nod(double drowsy, double now) const;
+  double nod(double drowsy, double now);
+  /** Where the nodding-off cycle is, 0..1, advanced by elapsed time: the period shortens as it gets sleepier,
+   *  and a phase taken from the clock modulo that period would jump around every frame (it shook) */
+  double nodPhase_ = 0, nodAt_ = -1;
 
   void layoutKeyboard();
   void buildKeyboardCache();

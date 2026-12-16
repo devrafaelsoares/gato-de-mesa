@@ -262,7 +262,7 @@ const POINT_LENGTH = 22;
  * A foreleg's outline: thick at the shoulder, slimmer at the wrist,
  * bowed a little at the elbow, with a rounded shoulder.
  */
-function foreleg(s: Point, p: Point, paw: Paw): { d: string; edge: string } {
+function foreleg(s: Point, p: Point, paw: Paw): { d: string; edge: string; end: number } {
   // the elbow bows outwards, more when the leg is folded against the chest, less as it reaches
   const folded = Math.max(0, 72 - Math.hypot(p.x - s.x, p.y - s.y));
   const bow = 3 + folded * 0.17;
@@ -280,12 +280,11 @@ function foreleg(s: Point, p: Point, paw: Paw): { d: string; edge: string } {
   const n = (v: Point) => `${v.x.toFixed(1)} ${v.y.toFixed(1)}`;
   const side = (from: number, key: "a" | "b") => pts.slice(from).map((q) => n(q[key]));
   const limb = `M${side(0, "a").join(" L")} L${side(0, "b").reverse().join(" L")} Z`;
-  // a rounded shoulder on top
-  const cx = s.x, cy = s.y + 6, rx = 9.5, ry = 10;
-  const shoulder = `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`;
-  // and a round start: reaching far, the leg's square end would poke out past the shoulder as corners
+  // a round start exactly as wide as the leg there, so its sides run into it without a bump or a corner
   const root = `M${s.x - 10} ${s.y} A10 10 0 1 0 ${s.x + 10} ${s.y} A10 10 0 1 0 ${s.x - 10} ${s.y} Z`;
-  return { d: `${limb} ${shoulder} ${root}`, edge: `M${side(0, "a").join(" L")} M${side(0, "b").join(" L")}` };
+  // the edge starts a little below the shoulder, so the round start stays clean;
+  // end: the leg's direction where it meets the paw (the curve's end, not the line from the shoulder)
+  return { d: `${limb} ${root}`, edge: `M${side(2, "a").join(" L")} M${side(2, "b").join(" L")}`, end: Math.atan2(p.y - c.y, p.x - c.x) };
 }
 
 // Almond eyes: rounder below, the outer corner a little higher than the inner one
@@ -726,7 +725,8 @@ export class CatView {
       this.arms[paw].edge.setAttribute("d", leg.edge);
       const len = Math.hypot(p.x - s.x, p.y - s.y) || 1;
       const { from, span } = this.pointed ? { from: Math.max(0.15, 1 - POINT_LENGTH / len), span: Math.min(0.6, 10 / len) } : { from: Math.max(0.3, 1 - SOCK_LENGTH / len), span: 2 / len };
-      const along = (t: number) => ({ x: n(s.x + (p.x - s.x) * t), y: n(s.y + (p.y - s.y) * t) });
+      // measured back from the paw along the wrist, so the sock's edge sits square across it
+      const along = (t: number) => ({ x: n(p.x - Math.cos(leg.end) * len * (1 - t)), y: n(p.y - Math.sin(leg.end) * len * (1 - t)) });
       const a = along(from), b = along(from + span);
       const shade = this.arms[paw].shade;
       shade.setAttribute("x1", a.x); shade.setAttribute("y1", a.y); shade.setAttribute("x2", b.x); shade.setAttribute("y2", b.y);
@@ -741,7 +741,7 @@ export class CatView {
         shadow.setAttribute("opacity", over ? Math.max(0, 0.32 - lift * 0.035).toFixed(2) : "0");
       }
       // the paw points along the leg, so the two read as one piece
-      const turn = (Math.atan2(p.y - s.y, p.x - s.x) * 180) / Math.PI - 90;
+      const turn = (leg.end * 180) / Math.PI - 90;
       this.arms[paw].pad.setAttribute("transform", `translate(${n(p.x)} ${n(p.y)}) rotate(${turn.toFixed(1)}) scale(${sx} ${sy})`);
     }
   }
@@ -968,10 +968,18 @@ export class CatView {
   }
 
   /** 0..1: how far the head has sunk in its nodding-off cycle; a slow sink, then a quick jerk awake */
+  private nodPhase = 0;
+  private nodAt = -1;
+  /** The cycle's phase is advanced by elapsed time: the period shortens as it gets sleepier, and a phase
+   *  taken from the clock modulo that period jumps around every frame (the cat shook) */
   private nod(drowsy: number): number {
-    if (drowsy < 0.35 || REDUCED_MOTION.matches) return 0;
+    const now = performance.now();
+    const dt = this.nodAt < 0 ? 0 : Math.min(250, Math.max(0, now - this.nodAt));
+    this.nodAt = now;
+    if (drowsy < 0.35 || REDUCED_MOTION.matches) { this.nodPhase = 0; return 0; }
     const period = 4800 - drowsy * 1200;
-    const p = (performance.now() % period) / period;
+    this.nodPhase = (this.nodPhase + dt / period) % 1;
+    const p = this.nodPhase;
     const sink = p < 0.82 ? (p / 0.82) ** 2.2 : Math.max(0, 1 - (p - 0.82) / 0.05);
     return sink * Math.min(1, (drowsy - 0.35) / 0.4);
   }
