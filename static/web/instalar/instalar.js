@@ -72,26 +72,24 @@ function select(tab, focus = false) {
 function markMine() {
   if (!mine) return;
   const tab = $(`tab-${mine}`);
-  tab.insertAdjacentHTML("beforeend", ' <span class="mine">seu sistema</span>');
+  tab.insertAdjacentHTML("beforeend", '<span class="mine">o seu</span>');
 }
 
 function drawBrowser() {
   const b = BROWSERS.find((x) => x.id === browser) ?? BROWSERS[0];
   $("browsers").innerHTML = BROWSERS.map((x) =>
     `<button class="cap" role="radio" aria-checked="${x.id === b.id}" data-browser="${x.id}">${esc(x.name)}</button>`).join("");
-  const step = (n, title, body) =>
-    `<li class="step"><span class="num" aria-hidden="true">${n}</span><div class="body"><h3>${title}</h3>${body}</div></li>`;
-  const open = `<div class="pre" id="ext-page">${esc(b.page)}</div>
-    <div class="row copy-row"><button class="btn ghost" data-copy="ext-page">Copiar endereço</button></div>
-    <p class="hint">O navegador não deixa uma página abrir esse endereço: cole na barra de endereços.</p>`;
+  const step = (_n, title, body) => `<li><h3>${title}</h3>${body}</li>`;
+  const open = `<p>Copie o endereço e cole na barra de endereços. Por segurança, nenhuma página pode abri-lo por você.</p>
+    <div class="code"><code id="ext-page">${esc(b.page)}</code><button class="btn ghost copy" data-copy="ext-page">Copiar</button></div>`;
   $("ext-steps").innerHTML = b.firefox
     ? step(1, "Baixe e descompacte o .zip", "<p>Numa pasta que vá ficar no computador.</p>") +
       step(2, `Abra a página de depuração do ${esc(b.name)}`, open) +
-      step(3, "Carregue a extensão", "<p>Clique em <b>Carregar extensão temporária…</b> e escolha o arquivo <b>manifest.json</b> da pasta.</p><p class=\"hint\">No Firefox ela fica até o navegador fechar; depois é só carregar de novo.</p>")
+      step(3, "Carregue a extensão", "<p>Clique em <b>Carregar extensão temporária…</b> e escolha o arquivo <b>manifest.json</b> da pasta.</p><p class=\"hint\">No Firefox ela fica só até o navegador fechar. Depois, carregue de novo.</p>")
     : step(1, "Baixe e descompacte o .zip", "<p>Numa pasta que vá ficar no computador: o navegador carrega a extensão de lá.</p>") +
       step(2, `Abra a página de extensões do ${esc(b.name)}`, open) +
       step(3, "Carregue a extensão", "<p>Ligue o <b>Modo do desenvolvedor</b>, no canto da página, clique em <b>Carregar sem compactação</b> e escolha a pasta descompactada.</p>") +
-      step(4, "Pronto", "<p>Fixe o ícone do gato na barra do navegador para ligar o foco direto por lá.</p>");
+      step(4, "Fixe o ícone do gato", "<p>Na barra do navegador, para ligar o modo estudo direto por lá.</p>");
 }
 
 /** Every download points at the latest release; sizes and version come from GitHub when it answers */
@@ -106,7 +104,6 @@ async function releaseInfo() {
     if (!res.ok) return;
     const release = await res.json();
     const sizes = new Map(release.assets.map((a) => [a.name, a.size]));
-    const mb = (n) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0).replace(".", ",")} MB`;
     for (const el of document.querySelectorAll("[data-size]")) {
       const size = sizes.get(el.dataset.size);
       if (size) el.textContent = mb(size);
@@ -114,6 +111,7 @@ async function releaseInfo() {
     for (const a of document.querySelectorAll("[data-asset]")) {
       if (!sizes.has(a.dataset.asset)) unavailable(a);
     }
+    if (mine) sizeOfMine = sizes.get(document.querySelector(`#${mine} [data-asset]`)?.dataset.asset);
     $("version").textContent = `Versão ${release.tag_name.replace(/^v/, "")}, de ${new Date(release.published_at).toLocaleDateString("pt-BR")}.`;
     drawCta();
   } catch { /* offline or rate-limited: the links still work */ }
@@ -122,20 +120,23 @@ async function releaseInfo() {
 function unavailable(a) {
   a.setAttribute("aria-disabled", "true");
   a.removeAttribute("href");
-  a.title = "Ainda não disponível nesta versão";
+  const soon = a.closest(".panel")?.querySelector(".soon");
+  if (soon) soon.hidden = false;
 }
 
 function noRelease() {
   for (const a of document.querySelectorAll("[data-asset]")) unavailable(a);
-  $("version").textContent = "A primeira versão está sendo preparada. Enquanto isso, experimente o gato no navegador.";
+  $("version").textContent = "A primeira versão ainda está sendo gerada. Enquanto isso, brinque com o gato no navegador.";
   drawCta();
 }
 
 let macArch = "";
+let sizeOfMine = 0;
+const mb = (n) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0).replace(".", ",")} MB`;
 function drawCta() {
   const cta = $("cta");
   if (!mine) {
-    cta.href = "#windows";
+    cta.href = "#baixar";
     $("cta-label").textContent = "Escolher o sistema";
     return;
   }
@@ -148,10 +149,14 @@ function drawCta() {
     cta.href = pick.href;
     cta.removeAttribute("aria-disabled");
   } else {
-    cta.href = `#${mine}`;
+    cta.href = "#baixar";
   }
-  const meta = { windows: "Windows 10 ou 11 · 64 bits · grátis", macos: macArch === "x86" ? "Para Mac com Intel · grátis" : "Para Mac com Apple Silicon · grátis", linux: "64 bits · X11 ou Wayland · grátis" };
-  $("cta-meta").textContent = meta[mine];
+  const meta = {
+    windows: "Para Windows 10 ou 11, 64 bits",
+    macos: macArch === "x86" ? "Para Mac com processador Intel" : "Para Mac com Apple Silicon (M1 ou mais novo)",
+    linux: "Para Linux 64 bits, com X11 ou Wayland",
+  };
+  $("cta-meta").textContent = `${meta[mine]}${sizeOfMine && mine !== "macos" ? `, ${mb(sizeOfMine)}` : ""}. Outro sistema? Escolha logo abaixo.`;
 }
 
 document.addEventListener("click", async (e) => {
@@ -161,15 +166,24 @@ document.addEventListener("click", async (e) => {
   if (el.dataset.os) return void (select(el.dataset.os), history.replaceState(null, "", `#${el.dataset.os}`));
   if (el.dataset.browser) { browser = el.dataset.browser; return drawBrowser(); }
   if (el.dataset.copy) {
-    await navigator.clipboard.writeText($(el.dataset.copy).textContent);
-    const was = el.textContent;
-    el.textContent = "Copiado ✓";
-    setTimeout(() => (el.textContent = was), 1400);
+    try {
+      await navigator.clipboard.writeText($(el.dataset.copy).textContent);
+    } catch {
+      // no clipboard (plain http, old browser): select the text so Ctrl+C works
+      getSelection().selectAllChildren($(el.dataset.copy));
+      return;
+    }
+    clearTimeout(el.doneTimer);
+    el.dataset.done = "";
+    el.textContent = "Copiado";
+    $("announce").textContent = "Copiado para a área de transferência";
+    el.doneTimer = setTimeout(() => { el.textContent = "Copiar"; delete el.dataset.done; }, 1600);
   }
   if (el.id === "cta" && el.getAttribute("href").startsWith("#")) {
     e.preventDefault();
-    select(el.getAttribute("href").slice(1) || "windows", true);
-    document.querySelector(".card").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (mine) select(mine);
+    $("baixar").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    document.querySelector("[role=tab][aria-selected=true]").focus({ preventScroll: true });
   }
 });
 
@@ -187,6 +201,7 @@ document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
 $("mobile").hidden = mine !== "";
 const fromHash = location.hash.slice(1);
 select(TABS.includes(fromHash) ? fromHash : mine || "windows");
+wakeCat();
 markMine();
 linkDownloads();
 drawBrowser();
@@ -204,4 +219,28 @@ if (mine === "macos") {
     }
     drawCta();
   });
+}
+
+/** The one moving moment: once the picture is in, the cat rises from behind the card and then
+    turns its head a little toward the pointer, like the one on the desk does. */
+function wakeCat() {
+  const root = document.documentElement;
+  if (!root.classList.contains("asleep")) return;
+  const cat = document.querySelector(".cat");
+  const rise = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("asleep")));
+  (cat.decode ? cat.decode() : Promise.resolve()).then(rise, rise);
+  if (!matchMedia("(pointer: fine)").matches) return;
+  const peek = document.querySelector(".peek");
+  let frame = 0;
+  addEventListener("pointermove", (e) => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const r = peek.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const tilt = Math.max(-9, Math.min(9, (Math.atan2(dx, Math.max(80, Math.abs(dy))) * 180) / Math.PI / 4));
+      peek.style.setProperty("--tilt", `${tilt.toFixed(1)}deg`);
+    });
+  }, { passive: true });
 }

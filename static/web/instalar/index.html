@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Baixar o Gato de Mesa · Windows, macOS e Linux</title>
+  <title>Baixar o Gato de Mesa para Windows, macOS e Linux</title>
   <meta name="description" content="Um gatinho que vive na sua área de trabalho, digita junto com você e, no modo estudo, fecha as abas que tiram seu foco. Grátis para Windows, macOS e Linux.">
   <meta property="og:title" content="Gato de Mesa">
   <meta property="og:description" content="Um gatinho que digita junto com você. Grátis para Windows, macOS e Linux.">
   <meta property="og:image" content="gato.png">
+  <meta name="theme-color" content="#f7f0e4">
   <link rel="icon" href="gato.png">
+  <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="instalar.css">
+  <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("asleep");</script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -20,105 +23,106 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM4 19h16v2H4z"/></symbol>
   </svg>
 
+  <a class="skip" href="#baixar">Ir para os downloads</a>
+
   <header class="hero">
-    <div class="hero-in">
-      <img class="logo" src="gato.png" alt="" width="96" height="96">
-      <div>
-        <p class="kicker">Gato de Mesa</p>
-        <h1>Um gatinho na sua mesa, que digita junto com você</h1>
-        <p class="lead">Ele aperta as mesmas teclas que você, caça o cursor, ganha carinho e cochila quando você para. No modo estudo, fecha as abas que tiram seu foco. Grátis e sem conta.</p>
-        <div class="cta">
-          <a class="btn primary big" id="cta" href="#windows"><svg class="os-icon"><use href="#i-down"/></svg><span id="cta-label">Baixar o Gato de Mesa</span></a>
-          <a class="btn ghost big" href="../">Experimentar no navegador</a>
-        </div>
-        <p class="meta" id="cta-meta"></p>
-      </div>
+    <h1>Um gatinho que digita junto com você</h1>
+    <p class="lead">Ele aperta as mesmas teclas que você, caça o cursor e cochila quando você para. No modo estudo, fecha as abas que tiram seu foco. Grátis, sem cadastro, e roda inteiro no seu computador.</p>
+    <div class="cta">
+      <a class="btn primary big" id="cta" href="#baixar"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg><span id="cta-label">Escolher o sistema</span></a>
+      <a class="btn ghost big" href="../">Brincar com ele no navegador</a>
     </div>
+    <p class="meta" id="cta-meta" aria-live="polite"></p>
   </header>
 
-  <main>
+  <main id="baixar" tabindex="-1">
     <p class="notice" id="mobile" hidden>O Gato de Mesa é para computador. Abra esta página no Windows, no Mac ou no Linux para baixar, ou <a href="../">brinque com ele aqui no navegador</a>.</p>
 
-    <section class="card" aria-label="Downloads">
-      <div class="tabs" role="tablist" aria-label="Sistema">
-        <button class="cap tab" role="tab" id="tab-windows" aria-controls="windows" data-os="windows"><svg class="os-icon"><use href="#i-windows"/></svg>Windows</button>
-        <button class="cap tab" role="tab" id="tab-macos" aria-controls="macos" data-os="macos"><svg class="os-icon"><use href="#i-apple"/></svg>macOS</button>
-        <button class="cap tab" role="tab" id="tab-linux" aria-controls="linux" data-os="linux"><svg class="os-icon"><use href="#i-linux"/></svg>Linux</button>
-        <button class="cap tab" role="tab" id="tab-extensao" aria-controls="extensao" data-os="extensao"><svg class="os-icon"><use href="#i-puzzle"/></svg>Extensão do navegador</button>
+    <section class="desk" aria-labelledby="desk-title">
+      <div class="peek" aria-hidden="true">
+        <div class="cat-window"><img class="cat" src="gato.png" alt="" width="192" height="192"></div>
+        <span class="paw left"></span><span class="paw right"></span>
+      </div>
+      <h2 id="desk-title" class="sr-only">Downloads</h2>
+      <div class="tabs" role="tablist" aria-label="Escolha o sistema">
+        <button class="cap tab" role="tab" id="tab-windows" aria-controls="windows" data-os="windows"><svg class="os-icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows</button>
+        <button class="cap tab" role="tab" id="tab-macos" aria-controls="macos" data-os="macos"><svg class="os-icon" aria-hidden="true"><use href="#i-apple"/></svg>macOS</button>
+        <button class="cap tab" role="tab" id="tab-linux" aria-controls="linux" data-os="linux"><svg class="os-icon" aria-hidden="true"><use href="#i-linux"/></svg>Linux</button>
+        <button class="cap tab" role="tab" id="tab-extensao" aria-controls="extensao" data-os="extensao"><svg class="os-icon" aria-hidden="true"><use href="#i-puzzle"/></svg>Extensão</button>
       </div>
 
       <div class="panel" role="tabpanel" id="windows" aria-labelledby="tab-windows" hidden>
-        <h2>Windows</h2>
-        <p class="lead">Windows 10 ou 11, 64 bits. Instala só para você, sem pedir senha de administrador.</p>
+        <p class="req">Windows 10 ou 11, 64 bits. Instala só para você, sem senha de administrador.</p>
         <div class="downloads">
-          <a class="btn primary big" data-asset="GatoDeMesa-Setup.exe"><svg class="os-icon"><use href="#i-down"/></svg>Baixar o instalador (.exe)</a>
+          <a class="btn primary big" data-asset="GatoDeMesa-Setup.exe"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar o instalador</a>
           <span class="meta" data-size="GatoDeMesa-Setup.exe"></span>
         </div>
+        <p class="soon" hidden>O instalador desta versão ainda está sendo gerado. Volte em alguns minutos.</p>
         <ol class="steps">
-          <li class="step"><span class="num" aria-hidden="true">1</span><div class="body"><h3>Abra o GatoDeMesa-Setup.exe</h3><p>O assistente cria os atalhos no Menu Iniciar e, se você quiser, abre o gato junto com o Windows.</p></div></li>
-          <li class="step"><span class="num" aria-hidden="true">2</span><div class="body"><h3>Se aparecer "O Windows protegeu o computador"</h3><p>Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. O aviso aparece porque o instalador ainda não tem assinatura digital paga.</p></div></li>
-          <li class="step"><span class="num" aria-hidden="true">3</span><div class="body"><h3>Pronto</h3><p>O gato aparece no canto da tela. Clique nele com o botão direito para escolher a pelagem, o tamanho e o modo estudo.</p></div></li>
+          <li><h3>Abra o GatoDeMesa-Setup.exe</h3><p>Ele cria o atalho no Menu Iniciar e, se você quiser, abre o gato junto com o Windows.</p></li>
+          <li><h3>Se aparecer “O Windows protegeu o computador”</h3><p>Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. O aviso aparece porque o instalador ainda não tem assinatura digital paga.</p></li>
+          <li><h3>Dê um oi para ele</h3><p>O gato aparece no canto da tela. Clique nele com o botão direito para escolher a pelagem, o tamanho e o modo estudo.</p></li>
         </ol>
       </div>
 
       <div class="panel" role="tabpanel" id="macos" aria-labelledby="tab-macos" hidden>
-        <h2>macOS</h2>
-        <p class="lead">macOS 11 ou mais novo. Escolha o tipo do seu Mac: no menu da maçã, em <b>Sobre Este Mac</b>, "Chip Apple M…" é Apple Silicon; "Processador Intel" é Intel.</p>
+        <p class="req">macOS 11 ou mais novo. Não sabe qual é o seu Mac? Abra o menu da maçã e clique em <b>Sobre Este Mac</b>: “Chip Apple M1”, M2 e assim por diante é Apple Silicon; “Processador Intel” é Intel.</p>
         <div class="downloads">
-          <a class="btn primary big" data-asset="GatoDeMesa-macOS-arm64.dmg" data-arch="arm"><svg class="os-icon"><use href="#i-down"/></svg>Apple Silicon (M1 ou mais novo)</a>
-          <a class="btn ghost big" data-asset="GatoDeMesa-macOS-x64.dmg" data-arch="x86"><svg class="os-icon"><use href="#i-down"/></svg>Intel</a>
+          <a class="btn primary big" data-asset="GatoDeMesa-macOS-arm64.dmg" data-arch="arm"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar para Apple Silicon</a>
+          <a class="btn ghost big" data-asset="GatoDeMesa-macOS-x64.dmg" data-arch="x86"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar para Intel</a>
         </div>
         <p class="meta" id="mac-guess"></p>
+        <p class="soon" hidden>A versão para Mac ainda está sendo gerada. Volte em alguns minutos.</p>
         <ol class="steps">
-          <li class="step"><span class="num" aria-hidden="true">1</span><div class="body"><h3>Abra o .dmg e arraste o gato para Aplicativos</h3></div></li>
-          <li class="step"><span class="num" aria-hidden="true">2</span><div class="body"><h3>Na primeira vez, libere a abertura</h3><p>O app ainda não é autenticado pela Apple. Se o Mac disser que não pode abrir, vá em <b>Ajustes do Sistema → Privacidade e Segurança</b> e clique em <b>Abrir Mesmo Assim</b>.</p>
+          <li><h3>Abra o .dmg e arraste o gato para Aplicativos</h3></li>
+          <li><h3>Na primeira vez, libere a abertura</h3><p>O app ainda não é autenticado pela Apple. Se o Mac disser que não pode abri-lo, vá em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, e clique em <b>Abrir Mesmo Assim</b>.</p>
             <p class="hint">Se ele disser que o app está danificado, rode no Terminal:</p>
-            <div class="pre" id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"</div>
-            <div class="row copy-row"><button class="btn ghost" data-copy="mac-cmd">Copiar comando</button></div></div></li>
-          <li class="step"><span class="num" aria-hidden="true">3</span><div class="body"><h3>Deixe o gato ver o teclado</h3><p>Em <b>Privacidade e Segurança</b>, ligue o Gato de Mesa em <b>Monitoramento de Entrada</b> e em <b>Acessibilidade</b>. Sem isso ele não acompanha o que você digita.</p></div></li>
+            <div class="code"><code id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"</code><button class="btn ghost copy" data-copy="mac-cmd">Copiar</button></div></li>
+          <li><h3>Deixe o gato ver o teclado</h3><p>Em <b>Privacidade e Segurança</b>, ligue o Gato de Mesa em <b>Monitoramento de Entrada</b> e em <b>Acessibilidade</b>. Sem isso ele não acompanha o que você digita.</p></li>
         </ol>
       </div>
 
       <div class="panel" role="tabpanel" id="linux" aria-labelledby="tab-linux" hidden>
-        <h2>Linux</h2>
-        <p class="lead">64 bits, com X11 ou Wayland (pelo XWayland). Testado no KDE Plasma; funciona no GNOME e em outros ambientes.</p>
+        <p class="req">64 bits, com X11 ou Wayland (pelo XWayland). Feito no KDE Plasma; funciona no GNOME e nos outros.</p>
         <div class="downloads">
-          <a class="btn primary big" data-asset="gato-de-mesa-linux-x64.tar.gz"><svg class="os-icon"><use href="#i-down"/></svg>Baixar para Linux (.tar.gz)</a>
+          <a class="btn primary big" data-asset="gato-de-mesa-linux-x64.tar.gz"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar para Linux</a>
           <span class="meta" data-size="gato-de-mesa-linux-x64.tar.gz"></span>
         </div>
+        <p class="soon" hidden>A versão para Linux ainda está sendo gerada. Volte em alguns minutos.</p>
         <ol class="steps">
-          <li class="step"><span class="num" aria-hidden="true">1</span><div class="body"><h3>Instale, na pasta onde o arquivo foi baixado</h3>
-            <div class="pre" id="linux-cmd">tar xzf gato-de-mesa-linux-x64.tar.gz
+          <li><h3>Instale pelo terminal, na pasta do download</h3>
+            <div class="code"><code id="linux-cmd">tar xzf gato-de-mesa-linux-x64.tar.gz
 cd gato-de-mesa
-./instalar.sh</div>
-            <div class="row copy-row"><button class="btn ghost" data-copy="linux-cmd">Copiar comandos</button></div>
-            <p class="hint">Instala só para você, em ~/.local, sem sudo. Para remover: <code>./instalar.sh --remover</code>.</p></div></li>
-          <li class="step"><span class="num" aria-hidden="true">2</span><div class="body"><h3>Deixe o gato ver o teclado</h3><p>Ele lê o teclado direto do sistema, então seu usuário precisa estar no grupo <b>input</b>. Rode uma vez e entre de novo na sessão:</p>
-            <div class="pre" id="input-cmd">sudo usermod -aG input $USER</div>
-            <div class="row copy-row"><button class="btn ghost" data-copy="input-cmd">Copiar comando</button></div></div></li>
-          <li class="step"><span class="num" aria-hidden="true">3</span><div class="body"><h3>Pronto</h3><p>Abra o <b>Gato de Mesa</b> pelo menu de aplicativos. No Wayland, na primeira vez que o modo estudo for fechar uma aba, o sistema pede permissão para ele apertar Ctrl+W.</p></div></li>
+./instalar.sh</code><button class="btn ghost copy" data-copy="linux-cmd">Copiar</button></div>
+            <p class="hint">Instala só para você, em ~/.local, sem sudo. Para remover, rode <code>./instalar.sh --remover</code>.</p></li>
+          <li><h3>Deixe o gato ver o teclado</h3><p>Ele lê o teclado direto do sistema, então seu usuário precisa estar no grupo <b>input</b>. Rode uma vez e entre de novo na sessão:</p>
+            <div class="code"><code id="input-cmd">sudo usermod -aG input $USER</code><button class="btn ghost copy" data-copy="input-cmd">Copiar</button></div></li>
+          <li><h3>Abra o Gato de Mesa pelo menu de aplicativos</h3><p>No Wayland, na primeira vez que o modo estudo for fechar uma aba, o sistema pede permissão para ele apertar Ctrl+W.</p></li>
         </ol>
       </div>
 
       <div class="panel" role="tabpanel" id="extensao" aria-labelledby="tab-extensao" hidden>
-        <h2>Extensão do navegador</h2>
-        <p class="lead">Opcional. Com ela, no modo estudo o gato fecha de verdade as abas dos sites da sua lista, com direito a show no terminal. Ela só conversa com o gato no seu computador e precisa dele aberto.</p>
+        <p class="req">Opcional. Com ela, no modo estudo o gato fecha de verdade as abas dos sites da sua lista. Ela só conversa com o gato no seu computador, então precisa dele aberto.</p>
         <div class="downloads">
-          <a class="btn primary big" href="../gato-de-mesa-extensao.zip" download><svg class="os-icon"><use href="#i-down"/></svg>Baixar a extensão (.zip)</a>
-          <span class="meta">Chrome, Edge, Brave, Vivaldi, Opera e Firefox</span>
+          <a class="btn primary big" href="../gato-de-mesa-extensao.zip" download><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar a extensão</a>
+          <span class="meta">Para Chrome, Edge, Brave, Vivaldi, Opera e Firefox</span>
         </div>
-        <div class="caps" id="browsers" role="radiogroup" aria-label="Navegador"></div>
-        <ol class="steps" id="ext-steps" style="margin-top:18px"></ol>
-        <p class="hint">Já instalou o gato? Ele traz a extensão junto: no menu de aplicativos, use <b>Instalar a extensão do navegador</b> e ele mostra a pasta certa e avisa quando ela se conectar.</p>
+        <div class="browsers">
+          <span id="browsers-label">Seu navegador:</span>
+          <div class="caps" id="browsers" role="radiogroup" aria-labelledby="browsers-label"></div>
+        </div>
+        <ol class="steps" id="ext-steps"></ol>
+        <p class="hint">Já instalou o gato? A extensão vem junto: no menu de aplicativos, abra <b>Instalar a extensão do navegador</b> e ele mostra a pasta certa e avisa quando ela se conectar.</p>
       </div>
     </section>
   </main>
 
   <footer class="foot">
     <p id="version"></p>
-    <p>Código aberto no <a href="https://github.com/devrafaelsoares/gato-de-mesa">GitHub</a>. O gato roda inteiro no seu computador: o que você digita e navega não sai dele.</p>
+    <p>Código aberto no <a href="https://github.com/devrafaelsoares/gato-de-mesa">GitHub</a>. O que você digita e navega não sai do seu computador.</p>
   </footer>
 
+  <p class="sr-only" id="announce" role="status"></p>
   <script src="instalar.js"></script>
 </body>
 </html>
