@@ -171,8 +171,9 @@ main:focus { outline: none; }
   margin-bottom: -2px;
   pointer-events: none;
 }
-/* the cat is drawn inside this window, so it rises from behind the card's edge */
-.cat-window { position: absolute; inset: 0; overflow: hidden; }
+/* the cat is drawn inside this window: clipped only at the card's edge, so it rises from
+   behind it, while the whiskers can still poke out at the sides */
+.cat-window { position: absolute; inset: 0; clip-path: inset(-80px -90px 0 -90px); }
 .cat {
   position: absolute;
   left: 50%;
@@ -184,31 +185,22 @@ main:focus { outline: none; }
   transform: translateY(0) rotate(var(--tilt));
   transition: transform 900ms var(--out);
 }
+/* tuxedo arms with white mittens, resting over the card's edge */
 .paw {
   position: absolute;
-  bottom: -9px;
-  width: 48px;
-  height: 26px;
-  border-radius: 20px 20px 12px 12px;
-  background: #fffdf8;
-  border: 2px solid var(--outline);
-  box-shadow: inset 0 -3px 0 #efe4d6;
+  bottom: -14px;
+  width: 50px;
+  height: 42px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 0 rgba(77, 56, 43, .14));
   transition: transform 420ms var(--spring) 520ms, opacity 160ms linear 520ms;
 }
-.paw.left { left: 50px; }
-.paw.right { right: 50px; }
-.paw::after {
-  /* two toe lines */
-  content: "";
-  position: absolute;
-  left: 11px; right: 11px; top: 4px; height: 8px;
-  border-left: 2px solid #c9b6a2;
-  border-right: 2px solid #c9b6a2;
-}
+.paw.left { left: 36px; }
+.paw.right { right: 36px; }
 
 /* before the page settles, the cat is still under the desk */
 .asleep .cat { transform: translateY(105%) rotate(0deg); transition: none; }
-.asleep .paw { transform: translateY(14px); opacity: 0; transition: none; }
+.asleep .paw { transform: translateY(18px); opacity: 0; transition: none; }
 
 /* ---------- tabs ---------- */
 .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; padding-right: 250px; }
@@ -315,10 +307,9 @@ code { font: 14px/1.7 ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas,
   .desk { padding: 20px 18px 24px; border-radius: 22px; }
   .peek { width: 124px; height: 98px; right: 22px; }
   .cat { width: 124px; height: 124px; margin-left: -62px; }
-  .paw { width: 30px; height: 18px; bottom: -8px; }
-  .paw.left { left: 24px; }
-  .paw.right { right: 24px; }
-  .paw::after { left: 8px; right: 8px; height: 6px; }
+  .paw { width: 28px; height: 24px; bottom: -8px; }
+  .paw.left { left: 19px; }
+  .paw.right { right: 19px; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; padding-right: 0; }
   .tab { justify-content: center; padding: 11px 12px; font-size: 16px; }
   .downloads .btn { flex: 1 1 100%; justify-content: center; }
