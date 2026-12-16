@@ -1,21 +1,37 @@
-/* The cat's settings panel: a slate desk mat with ivory keycaps, the same keys the cat types on.
-   One accent only, the amber glow of a pressed key. */
+/* Cozy kawaii stationery theme: warm gingham paper, pillowy sticker buttons,
+   soft cocoa outlines, tangerine & peach blush accents. */
 .panel {
-    --mat: #2f3b4c;
-    --mat-deep: #263141;
-    --cap: #efe9dc;
-    --cap-side: #cfc6b3;
-    --ink: #1f2430;
-    --text: #eef1f5;
-    --muted: #a3adbb;
-    --glow: #f0a63a;
-    --glow-side: #c47f1d;
-    --radius: 14px;
+    --mat: #f7f0e4;
+    --mat-deep: #ede3d3;
+    --mat-line: #e4d6c1;
+    --card: #fffdf8;
+    --cap: #fffdf8;
+    --cap-side: #dccab3;
+    --outline: #6b503e;
+    --ink: #4d382b;
+    --text: #4d382b;
+    --muted: #8c7666;
+    --glow: #f59b42;
+    --glow-side: #cc7420;
+    --blush: #f49386;
+    --blush-soft: #fdebe7;
+    --matcha: #83a368;
+    --matcha-soft: #eef6e7;
+    --butter-soft: #fef5da;
+    --radius: 20px;
     box-sizing: border-box;
     width: 100%;
     padding: 14px 14px 12px;
     border-radius: var(--radius);
-    background: var(--mat);
+    border: 2px solid var(--mat-line);
+    background-color: var(--mat);
+    background-image:
+        radial-gradient(240px 140px at 100% 0%, rgba(245, 155, 66, 0.14) 0%, transparent 70%),
+        radial-gradient(220px 140px at 0% 100%, rgba(244, 147, 134, 0.14) 0%, transparent 70%),
+        linear-gradient(90deg, rgba(220, 202, 179, 0.18) 50%, transparent 50%),
+        linear-gradient(rgba(220, 202, 179, 0.18) 50%, transparent 50%);
+    background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+    box-shadow: inset 0 0 0 3px rgba(255, 253, 248, 0.65);
     color: var(--text);
     font:
         14px/1.4 ui-rounded,
@@ -42,48 +58,74 @@
     cursor: pointer;
 }
 .panel :focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--glow);
     outline-offset: 2px;
 }
 .panel h2 {
-    margin: 0 0 7px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+}
+.panel .ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: var(--glow-side);
 }
 .panel .pick {
-    color: var(--text);
-    font-weight: 600;
-    margin-left: 4px;
+    color: #b85622;
+    background: var(--blush-soft);
+    border: 1.5px solid #f4c6be;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
 }
 .panel .hint {
     display: block;
-    margin: 6px 0 0;
+    margin: 7px 0 0;
     font-size: 12px;
     color: var(--muted);
 }
 .panel .field {
-    margin-top: 14px;
+    margin-top: 12px;
+    padding: 12px 13px 13px;
+    border-radius: 18px;
+    background: var(--card);
+    border: 1.5px solid var(--mat-line);
+    box-shadow: 0 3px 0 rgba(220, 202, 179, 0.55);
 }
 
-/* Keycaps: ivory top over a darker side, pressed ones sink and glow amber like the cat's keyboard */
+/* Pillowy sticker keycaps */
 .panel .cap {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     min-height: 34px;
-    padding: 6px 12px;
-    border-radius: 8px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1.5px solid var(--outline);
     background: var(--cap);
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 700;
     box-shadow: 0 3px 0 var(--cap-side);
     transform: translateY(0);
     transition:
-        transform 90ms ease-out,
-        box-shadow 90ms ease-out,
+        transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 120ms ease-out,
         background-color 120ms;
 }
 .panel .cap:hover {
-    background: #f7f2e7;
+    background: var(--butter-soft);
+    transform: translateY(-1px);
 }
 .panel .cap:active {
     transform: translateY(2px);
@@ -92,8 +134,14 @@
 .panel .cap[aria-checked="true"],
 .panel .cap[aria-selected="true"] {
     background: var(--glow);
-    box-shadow: 0 1px 0 var(--glow-side);
-    transform: translateY(2px);
+    color: #fffdf8;
+    text-shadow: 0 1px 0 rgba(77, 56, 43, 0.22);
+    box-shadow: 0 2px 0 var(--glow-side);
+    transform: translateY(1px);
+}
+.panel .cap[aria-checked="true"] .ico,
+.panel .cap[aria-selected="true"] .ico {
+    color: #fffdf8;
 }
 .panel .caps {
     display: flex;
@@ -108,45 +156,49 @@
     display: flex;
     gap: 8px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--mat-deep);
+    border-bottom: 2px dotted var(--mat-line);
 }
 .panel .tab {
     flex: 1;
 }
 
-/* Coats: the cat's fur and belly in a round swatch, the accent as a thin rim */
+/* Coats: cute round cat-fur sticker swatches */
 .panel .coats {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+    gap: 9px;
 }
 .panel .coat {
     aspect-ratio: 1;
     border-radius: 50%;
     background: linear-gradient(160deg, var(--a) 0 55%, var(--b) 55% 100%);
+    border: 1.5px solid var(--outline);
     box-shadow:
         inset 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent),
-        0 2px 0 var(--mat-deep);
-    transition: transform 120ms ease-out;
+        0 3px 0 var(--cap-side);
+    transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .panel .coat:hover {
-    transform: scale(1.08);
+    transform: scale(1.1) rotate(-4deg);
 }
 .panel .coat[aria-checked="true"] {
+    transform: scale(1.04);
     box-shadow:
         inset 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent),
-        0 0 0 3px var(--mat),
-        0 0 0 5px var(--glow);
+        0 0 0 3px var(--card),
+        0 0 0 5.5px var(--glow);
 }
 .panel .coat.make {
-    background: var(--mat-deep);
-    color: var(--muted);
+    background: var(--butter-soft);
+    color: var(--outline);
     font-size: 20px;
     line-height: 1;
-    box-shadow: inset 0 0 0 2px #3c4a5e;
+    border: 1.5px dashed var(--outline);
+    box-shadow: none;
 }
 .panel .coat.make:hover {
-    color: var(--text);
+    background: var(--blush-soft);
+    transform: scale(1.08) rotate(6deg);
 }
 
 .panel .dots {
@@ -154,32 +206,41 @@
     gap: 10px;
 }
 .panel .dot {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background: var(--a);
-    box-shadow: 0 2px 0 var(--mat-deep);
+    border: 1.5px solid var(--outline);
+    box-shadow: 0 2px 0 var(--cap-side);
+    transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.panel .dot:hover {
+    transform: scale(1.12);
 }
 .panel .dot[aria-checked="true"] {
     box-shadow:
-        0 0 0 3px var(--mat),
-        0 0 0 5px var(--glow);
+        0 0 0 3px var(--card),
+        0 0 0 5.5px var(--glow);
 }
 
-/* Switches: the whole row is the button */
+/* Switches: cozy stationery card rows */
 .panel .toggle {
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
     margin-top: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
+    padding: 11px 13px;
+    border-radius: 18px;
+    border: 1.5px solid var(--mat-line);
     text-align: left;
-    background: var(--mat-deep);
+    background: var(--card);
+    box-shadow: 0 3px 0 rgba(220, 202, 179, 0.5);
+    transition: background-color 140ms ease-out, transform 140ms ease-out;
 }
 .panel .toggle:hover {
-    background: #2a3647;
+    background: #fff9ee;
+    transform: translateY(-1px);
 }
 .panel .toggle .text {
     flex: 1;
@@ -187,7 +248,7 @@
     flex-direction: column;
 }
 .panel .toggle .title {
-    font-weight: 600;
+    font-weight: 700;
 }
 .panel .toggle .hint {
     margin-top: 2px;
@@ -195,47 +256,52 @@
 .panel .switch {
     flex: none;
     position: relative;
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: #4a5870;
+    width: 42px;
+    height: 25px;
+    border-radius: 999px;
+    border: 1.5px solid var(--outline);
+    background: var(--mat-deep);
     transition: background-color 150ms;
 }
 .panel .switch::after {
     content: "";
     position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
+    border: 1.5px solid var(--outline);
     background: var(--cap);
-    transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1);
+    transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .panel .toggle[aria-checked="true"] .switch {
-    background: var(--glow);
+    background: var(--blush);
 }
 .panel .toggle[aria-checked="true"] .switch::after {
-    transform: translateX(16px);
+    transform: translateX(17px);
 }
 
 /* Study */
 .panel .status {
-    margin-top: 14px;
+    margin-top: 12px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background: var(--mat-deep);
-    border-left: 4px solid #4a5870;
+    border-radius: 18px;
+    background: var(--butter-soft);
+    border: 1.5px solid #edd69c;
+    border-left: 5px solid var(--glow);
 }
 .panel .status[data-on="true"] {
-    border-left-color: var(--glow);
+    background: var(--matcha-soft);
+    border-color: #c1d4af;
+    border-left-color: var(--matcha);
 }
 .panel .status p {
     margin: 0;
 }
 .panel .status .now {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 800;
 }
 .panel .status .score {
     margin-top: 2px;
@@ -244,35 +310,42 @@
 }
 .panel .stop {
     width: 100%;
-    margin-top: 12px;
+    margin-top: 10px;
     padding: 9px;
-    border-radius: 10px;
-    color: var(--text);
-    box-shadow: inset 0 0 0 1px #4a5870;
+    border-radius: 999px;
+    font-weight: 700;
+    color: #b4473a;
+    background: var(--blush-soft);
+    border: 1.5px solid #ebbfb7;
 }
 .panel .stop:hover {
-    background: var(--mat-deep);
+    background: #fbd8d1;
 }
 
 .panel .devices {
-    margin: 14px 2px 0;
+    margin: 12px 2px 0;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: rgba(255, 253, 248, 0.72);
+    border: 1.5px dashed var(--mat-line);
     font-size: 12px;
     color: var(--muted);
 }
 .panel footer {
     margin-top: 14px;
     padding-top: 10px;
-    border-top: 1px solid var(--mat-deep);
+    border-top: 2px dotted var(--mat-line);
 }
 .panel .quit {
     width: 100%;
     padding: 8px;
-    border-radius: 8px;
+    border-radius: 999px;
+    font-weight: 600;
     color: var(--muted);
 }
 .panel .quit:hover {
-    color: #ffb4a8;
-    background: var(--mat-deep);
+    color: #b4473a;
+    background: var(--blush-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -287,8 +360,9 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-radius: 10px;
-    background: var(--mat-deep);
+    border-radius: 14px;
+    border: 1.5px solid var(--mat-line);
+    background: var(--mat);
     max-height: 180px;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -296,7 +370,7 @@
 .panel .sites,
 .panel #pane {
     scrollbar-width: thin;
-    scrollbar-color: #4a5870 transparent;
+    scrollbar-color: var(--cap-side) transparent;
 }
 .panel .sites::-webkit-scrollbar,
 .panel #pane::-webkit-scrollbar {
@@ -308,12 +382,12 @@
 }
 .panel .sites::-webkit-scrollbar-thumb,
 .panel #pane::-webkit-scrollbar-thumb {
-    background: #4a5870;
+    background: var(--cap-side);
     border-radius: 3px;
 }
 .panel .sites::-webkit-scrollbar-thumb:hover,
 .panel #pane::-webkit-scrollbar-thumb:hover {
-    background: #5e6f8c;
+    background: var(--muted);
 }
 .panel .sites li {
     display: flex;
@@ -322,7 +396,7 @@
     padding: 7px 8px 7px 12px;
 }
 .panel .sites li + li {
-    border-top: 1px solid var(--mat);
+    border-top: 1px dashed var(--mat-line);
 }
 .panel .site {
     flex: 1;
@@ -330,7 +404,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: 700;
 }
 .panel .site .domain {
     margin-left: 6px;
@@ -347,8 +421,8 @@
     line-height: 1;
 }
 .panel .remove:hover {
-    color: var(--text);
-    background: var(--mat);
+    color: #b4473a;
+    background: var(--blush-soft);
 }
 .panel .add {
     display: flex;
@@ -358,18 +432,18 @@
 .panel .add input {
     flex: 1;
     min-width: 0;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid #4a5870;
-    background: var(--mat-deep);
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1.5px solid var(--mat-line);
+    background: var(--mat);
     color: var(--text);
     font: inherit;
 }
 .panel .add input::placeholder {
-    color: #7b8698;
+    color: #a69585;
 }
 .panel .add input:focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--glow);
     outline-offset: 1px;
     border-color: transparent;
 }
@@ -383,7 +457,8 @@
 .panel .problem {
     margin: 6px 0 0;
     font-size: 12px;
-    color: #ffb4a8;
+    font-weight: 600;
+    color: #b4473a;
 }
 .panel {
     user-select: none;
@@ -396,6 +471,7 @@
 .panel .title-lg {
     margin: 0;
     font-size: 20px;
+    font-weight: 800;
 }
 .panel .lead {
     margin: 4px 0 0;
@@ -410,8 +486,8 @@
     padding-left: 4px;
 }
 .panel .steps > li::marker {
-    color: var(--glow);
-    font-weight: 700;
+    color: var(--glow-side);
+    font-weight: 800;
 }
 .panel .steps b {
     color: var(--text);
@@ -427,9 +503,10 @@
     margin-top: 8px;
 }
 .panel .path {
-    padding: 6px 9px;
-    border-radius: 6px;
-    background: var(--mat-deep);
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--mat-line);
+    background: var(--card);
     color: var(--text);
     font:
         12px/1.4 ui-monospace,
@@ -448,19 +525,20 @@
     color: var(--text);
 }
 .panel .status[data-on="true"] .now {
-    color: #9fe0a8;
+    color: #46682f;
 }
 .panel .status[data-on="true"] {
-    border-left-color: #6cc47a;
+    border-left-color: var(--matcha);
 }
 .panel .ext {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-top: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--mat-deep);
+    padding: 11px 13px;
+    border-radius: 18px;
+    border: 1.5px solid var(--mat-line);
+    background: var(--card);
 }
 .panel .ext .text {
     flex: 1;
@@ -468,8 +546,8 @@
     flex-direction: column;
 }
 .panel .ext .title {
-    font-weight: 600;
+    font-weight: 700;
 }
 .panel .ext .ok {
-    color: #9fe0a8;
+    color: #46682f;
 }

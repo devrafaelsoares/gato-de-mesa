@@ -47,6 +47,16 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** Colors go into a style attribute; custom coats come from a file that can be edited by hand, so only hex colors pass */
 const color = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : "#888888");
 const today = () => new Date().toLocaleDateString("sv");
+const ico = (d: string) => `<span class="ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
+const ICONS = {
+  visual: ico(`<path d="M2 5.5 3.5 2.5 6 4.5h4l2.5-2L14 5.5v4.2a4.3 4.3 0 0 1-4.3 4.3H6.3A4.3 4.3 0 0 1 2 9.7Z"/><circle cx="6" cy="8.5" r=".7" fill="currentColor" stroke="none"/><circle cx="10" cy="8.5" r=".7" fill="currentColor" stroke="none"/>`),
+  gato: ico(`<circle cx="8" cy="10" r="3.2"/><circle cx="3.8" cy="6.4" r="1.3"/><circle cx="6.6" cy="4.2" r="1.3"/><circle cx="9.4" cy="4.2" r="1.3"/><circle cx="12.2" cy="6.4" r="1.3"/>`),
+  estudo: ico(`<path d="M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10.8l-1.4 1.4"/>`),
+  sparkle: ico(`<path d="M8 1.8 9.4 6l4.2 1.4-4.2 1.4L8 13l-1.4-4.2L2.4 7.4 6.6 6Z"/>`),
+  heart: ico(`<path d="M8 13.3S2.5 9.8 2.5 6A2.9 2.9 0 0 1 8 4.4 2.9 2.9 0 0 1 13.5 6c0 3.8-5.5 7.3-5.5 7.3Z"/>`),
+  size: ico(`<rect x="2.5" y="4.5" width="11" height="7" rx="2"/><path d="M5.5 4.5v2.2M8 4.5v1.5M10.5 4.5v2.2"/>`),
+  keys: ico(`<rect x="2" y="4" width="12" height="8" rx="2"/><path d="M5 7h.01M8 7h.01M11 7h.01M5.5 9.5h5"/>`),
+};
 
 export class SettingsPanel {
   private tab: Tab = "visual";
@@ -80,7 +90,7 @@ export class SettingsPanel {
     const tabs = TABS.filter((t) => t.id !== "estudo" || m.can.study);
     const tablist = tabs.map((t) => {
       const on = t.id === this.tab;
-      return `<button class="cap tab" role="tab" id="tab-${t.id}" aria-selected="${on}" aria-controls="pane" tabindex="${on ? 0 : -1}" data-tab="${t.id}" data-focus="tab-${t.id}">${t.name}</button>`;
+      return `<button class="cap tab" role="tab" id="tab-${t.id}" aria-selected="${on}" aria-controls="pane" tabindex="${on ? 0 : -1}" data-tab="${t.id}" data-focus="tab-${t.id}">${ICONS[t.id]}${t.name}</button>`;
     }).join("");
     const pane = this.tab === "visual" ? this.visual(m) : this.tab === "gato" ? this.cat(m) : this.study(m);
     const quit = m.can.quit ? `<footer><button class="quit" data-act="quit" data-focus="quit">Sair do Gato de Mesa</button></footer>` : "";
@@ -99,18 +109,18 @@ export class SettingsPanel {
     }).join("");
     const make = m.can.editor ? `<button class="coat make" data-act="editor" data-focus="make" title="Criar pelagem" aria-label="Criar pelagem">+</button>` : "";
     const sizes = m.can.size
-      ? this.group("Tamanho", "size", (Object.keys(SIZES) as Size[]).map((v) => ({ value: v, name: SIZES[v].name })), s.size)
+      ? this.group("Tamanho", "size", (Object.keys(SIZES) as Size[]).map((v) => ({ value: v, name: SIZES[v].name })), s.size, "", ICONS.size)
       : "";
     const pointer = m.pointerKind ? this.group("Ponteiro", "pointerKind", POINTERS, m.pointerKind) : "";
     return `
       <div class="field">
-        <h2 id="coat-label">Pelagem <span class="pick">${esc(current.name)}</span></h2>
+        <h2 id="coat-label">${ICONS.visual}Pelagem <span class="pick">${esc(current.name)}</span></h2>
         <div class="coats" role="radiogroup" aria-labelledby="coat-label">${coats}${make}</div>
       </div>
-      ${this.group("Tema", "theme", THEMES, s.theme, s.theme === "auto" ? "Natal liga sozinho em dezembro." : "")}
+      ${this.group("Tema", "theme", THEMES, s.theme, s.theme === "auto" ? "Natal liga sozinho em dezembro." : "", ICONS.sparkle)}
       ${sizes}
-      ${this.dots("Cor do teclado", "keyboardColor", s.keyboardColor)}
-      ${this.dots("Cor do mouse", "mouseColor", s.mouseColor)}
+      ${this.dots("Cor do teclado", "keyboardColor", s.keyboardColor, ICONS.keys)}
+      ${this.dots("Cor do mouse", "mouseColor", s.mouseColor, ICONS.heart)}
       ${pointer}`;
   }
 
@@ -202,23 +212,23 @@ export class SettingsPanel {
   }
 
   /** A row of keycaps where exactly one is pressed */
-  private group(title: string, key: string, options: { value: string; name: string }[], value: string, hint = ""): string {
+  private group(title: string, key: string, options: { value: string; name: string }[], value: string, hint = "", icon = ""): string {
     const id = `g-${key}`;
     const caps = options.map((o) => {
       const on = o.value === value;
       return `<button class="cap" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-set="${key}" data-value="${esc(o.value)}" data-focus="${key}-${esc(o.value)}">${esc(o.name)}</button>`;
     }).join("");
-    return `<div class="field"><h2 id="${id}">${title}</h2><div class="caps" role="radiogroup" aria-labelledby="${id}">${caps}</div>${hint ? `<p class="hint">${hint}</p>` : ""}</div>`;
+    return `<div class="field"><h2 id="${id}">${icon}${title}</h2><div class="caps" role="radiogroup" aria-labelledby="${id}">${caps}</div>${hint ? `<p class="hint">${hint}</p>` : ""}</div>`;
   }
 
-  private dots(title: string, key: "keyboardColor" | "mouseColor", value: string): string {
+  private dots(title: string, key: "keyboardColor" | "mouseColor", value: string, icon = ""): string {
     const id = `g-${key}`;
     const current = DESK_COLORS.find((c) => c.value === value);
     const dots = DESK_COLORS.map((c) => {
       const on = c.value === value;
       return `<button class="dot" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" title="${esc(c.name)}" aria-label="${esc(c.name)}" data-set="${key}" data-value="${esc(c.value)}" data-focus="${key}-${esc(c.value)}" style="--a:${c.value}"></button>`;
     }).join("");
-    return `<div class="field"><h2 id="${id}">${title} ${current ? `<span class="pick">${esc(current.name)}</span>` : ""}</h2><div class="dots" role="radiogroup" aria-labelledby="${id}">${dots}</div></div>`;
+    return `<div class="field"><h2 id="${id}">${icon}${title} ${current ? `<span class="pick">${esc(current.name)}</span>` : ""}</h2><div class="dots" role="radiogroup" aria-labelledby="${id}">${dots}</div></div>`;
   }
 
   private toggle(key: string, on: boolean, title: string, hint: string, isAction = false): string {

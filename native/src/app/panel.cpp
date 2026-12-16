@@ -9,12 +9,12 @@
 namespace gato {
 namespace {
 
-// static/panel.css
-constexpr uint32_t MAT = 0x2f3b4c, MAT_DEEP = 0x263141, CAP = 0xefe9dc, CAP_SIDE = 0xcfc6b3, INK = 0x1f2430, TEXT = 0xeef1f5,
-                   MUTED = 0xa3adbb, GLOW = 0xf0a63a, GLOW_SIDE = 0xc47f1d, CAP_HOVER = 0xf7f2e7, TOGGLE_HOVER = 0x2a3647,
-                   SWITCH_OFF = 0x4a5870, OK = 0x9fe0a8, PROBLEM = 0xffb4a8, PLACEHOLDER = 0x7b8698;
+// static/panel.css (cozy kawaii stationery theme)
+constexpr uint32_t MAT = 0xf7f0e4, MAT_DEEP = 0xfffdf8, CAP = 0xfffdf8, CAP_SIDE = 0xdccab3, INK = 0x4d382b, TEXT = 0x4d382b,
+                   MUTED = 0x8c7666, GLOW = 0xf59b42, GLOW_SIDE = 0xcc7420, CAP_HOVER = 0xfef5da, TOGGLE_HOVER = 0xfff7e6,
+                   SWITCH_OFF = 0xede3d3, SWITCH_ON = 0xf49386, OK = 0x46682f, PROBLEM = 0xb4473a, PLACEHOLDER = 0xa69585;
 /** The window has 6px of room around the panel for its shadow; the panel is 318 wide with 14px padding */
-constexpr double BODY = 6, PANEL_W = 318, PAD = 14, PAD_BOTTOM = 12, RADIUS = 14;
+constexpr double BODY = 6, PANEL_W = 318, PAD = 14, PAD_BOTTOM = 12, RADIUS = 20;
 constexpr double LEFT = BODY + PAD, WIDTH = PANEL_W - 2 * PAD;  // content: x 20, 290 wide
 constexpr double CAP_H = 34, LINE = 1.4;
 const Ease SWITCH_EASE{0.3, 1.4, 0.5, 1};
@@ -172,12 +172,13 @@ void SettingsPanel::cap(Ctx& c, const std::string& id, double x, double y, doubl
   const double dy = sink.value(c.now);
   const double side = 3 - dy;
   const uint32_t top = selected ? GLOW : hover_ == id ? CAP_HOVER : CAP;
-  c.fill(Path().roundRect(x, y + dy + side, w, h, 8), P(selected ? GLOW_SIDE : CAP_SIDE));
-  c.fill(Path().roundRect(x, y + dy, w, h, 8), P(top));
+  const double r = h / 2;
+  c.fill(Path().roundRect(x, y + dy + side, w, h, r), P(selected ? GLOW_SIDE : CAP_SIDE));
+  c.fill(Path().roundRect(x, y + dy, w, h, r), P(top));
   if (c.img) {
     const double tw = measure(600, 14, label);
     if (c.inPane && (y + dy - c.shift + h < c.clipTop || y + dy - c.shift > c.clipBottom)) return;
-    text(*c.img, 600, 14, x + (w - tw) / 2, y + dy - c.shift + (h - 14 * LINE) / 2, 14 * LINE, label, INK);
+    text(*c.img, 600, 14, x + (w - tw) / 2, y + dy - c.shift + (h - 14 * LINE) / 2, 14 * LINE, label, selected ? 0xfffdf8 : INK);
   }
 }
 
@@ -236,7 +237,7 @@ double SettingsPanel::toggle(Ctx& c, double y, const std::string& id, bool on, c
   auto& knob = anims_[id + "-knob"];
   knob.go(on ? 1 : 0, c.now, 160, SWITCH_EASE);
   const double sx = LEFT + WIDTH - 12 - 38, sy = y + (h - 22) / 2;
-  c.fill(Path().roundRect(sx, sy, 38, 22, 11), mixColor(P(SWITCH_OFF), P(GLOW), std::clamp(bg.value(c.now), 0.0, 1.0)));
+  c.fill(Path().roundRect(sx, sy, 38, 22, 11), mixColor(P(SWITCH_OFF), P(SWITCH_ON), std::clamp(bg.value(c.now), 0.0, 1.0)));
   const double kx = sx + 3 + 16 * knob.value(c.now);
   c.fill(Path().ellipse(kx + 8, sy + 11, 8, 8), P(CAP));
   if (c.img) {
@@ -529,7 +530,7 @@ double SettingsPanel::sites(Ctx& c, double y) {
                      caret_ = draft_.size();
                    }});
   const double alpha = full ? 0.5 : 1;
-  if (focus) c.fill(Path().roundRect(LEFT - 3, y - 3, boxW + 6, boxH + 6, 10).roundRect(LEFT - 1, y - 1, boxW + 2, boxH + 2, 8, true), P(0xffffff));
+  if (focus) c.fill(Path().roundRect(LEFT - 3, y - 3, boxW + 6, boxH + 6, 10).roundRect(LEFT - 1, y - 1, boxW + 2, boxH + 2, 8, true), P(GLOW));
   c.fill(Path().roundRect(LEFT, y, boxW, boxH, 8), P(focus ? MAT_DEEP : SWITCH_OFF, alpha));
   c.fill(Path().roundRect(LEFT + 1, y + 1, boxW - 2, boxH - 2, 7), P(MAT_DEEP, alpha));
   if (c.img) {
@@ -614,7 +615,7 @@ void SettingsPanel::render(Image& out, double nowMs) {
   // a soft shadow in the margin around the panel, then the mat
   for (int i = 4; i >= 1; i--)
     fill(out, Path().roundRect(BODY - i * 1.2, BODY + 3 - i * 0.6, PANEL_W + i * 2.4, panelH + i * 1.5, RADIUS + i).transformed(Mat::scale(scale_)),
-         P(0x0f141e, 0.06));
+         P(0x4d382b, 0.06));
   fill(out, Path().roundRect(BODY, BODY, PANEL_W, panelH, RADIUS).transformed(Mat::scale(scale_)), P(MAT));
 
   // the pane first, scrolled and clipped; header and footer are drawn over its edges
