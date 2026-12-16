@@ -141,10 +141,9 @@ function drawCta() {
     return;
   }
   // the main button downloads for this system right away (on a Mac, for its chip)
-  const pick = mine === "macos"
-    ? document.querySelector(`#macos [data-arch="${macArch || "arm"}"]`)
-    : document.querySelector(`#${mine} [data-asset]`);
-  $("cta-label").textContent = `Baixar para ${OS_NAME[mine]}`;
+  // on a Mac the Terminal install skips Gatekeeper's warning, so the button leads to it
+  const pick = mine === "macos" ? null : document.querySelector(`#${mine} [data-asset]`);
+  $("cta-label").textContent = mine === "macos" ? "Instalar no Mac" : `Baixar para ${OS_NAME[mine]}`;
   if (pick && pick.getAttribute("aria-disabled") !== "true") {
     cta.href = pick.href;
     cta.removeAttribute("aria-disabled");
@@ -153,7 +152,7 @@ function drawCta() {
   }
   const meta = {
     windows: "Para Windows 10 ou 11, 64 bits",
-    macos: macArch === "x86" ? "Para Mac com processador Intel" : "Para Mac com Apple Silicon (M1 ou mais novo)",
+    macos: "Para Mac com Apple Silicon ou Intel, com um comando no Terminal",
     linux: "Para Linux 64 bits, com X11 ou Wayland",
   };
   $("cta-meta").textContent = `${meta[mine]}${sizeOfMine && mine !== "macos" ? `, ${mb(sizeOfMine)}` : ""}. Outro sistema? Escolha logo abaixo.`;
@@ -211,10 +210,7 @@ if (mine === "macos") {
   detectMacArch().then((arch) => {
     macArch = arch;
     if (arch) {
-      const best = document.querySelector(`#macos [data-arch="${arch}"]`);
-      const other = document.querySelector(`#macos [data-arch]:not([data-arch="${arch}"])`);
-      best.className = "btn primary big";
-      other.className = "btn ghost big";
+      document.querySelector(`#macos [data-arch="${arch}"]`).className = "btn primary big";
       $("mac-guess").textContent = `Pelo navegador, seu Mac parece ser ${arch === "arm" ? "Apple Silicon" : "Intel"}.`;
     }
     drawCta();
@@ -239,7 +235,7 @@ function wakeCat() {
       const r = peek.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
-      const tilt = Math.max(-9, Math.min(9, (Math.atan2(dx, Math.max(80, Math.abs(dy))) * 180) / Math.PI / 4));
+      const tilt = Math.max(-5, Math.min(5, (Math.atan2(dx, Math.max(80, Math.abs(dy))) * 180) / Math.PI / 4));
       peek.style.setProperty("--tilt", `${tilt.toFixed(1)}deg`);
     });
   }, { passive: true });

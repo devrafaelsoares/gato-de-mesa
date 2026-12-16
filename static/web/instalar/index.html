@@ -41,7 +41,7 @@
     <section class="desk" aria-labelledby="desk-title">
       <div class="peek" aria-hidden="true">
         <div class="cat-window"><img class="cat" src="gato.png" alt="" width="192" height="192"></div>
-        <svg class="paw left" viewBox="0 0 48 40"><path d="M7 0h34v24H7z" fill="#222026"/><path d="M4 23c0-7 7-10 20-10s20 3 20 10v5c0 6-7 9-20 9S4 34 4 28z" fill="#fbf9f5" stroke="#4d382b" stroke-width="1.6"/><path d="M17 27v5M24 26v6M31 27v5" stroke="#cfc4b8" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="paw right" viewBox="0 0 48 40"><path d="M7 0h34v24H7z" fill="#222026"/><path d="M4 23c0-7 7-10 20-10s20 3 20 10v5c0 6-7 9-20 9S4 34 4 28z" fill="#fbf9f5" stroke="#4d382b" stroke-width="1.6"/><path d="M17 27v5M24 26v6M31 27v5" stroke="#cfc4b8" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="paw left" viewBox="0 0 48 40"><path d="M13 26V9c0-6 4-9 11-9s11 3 11 9v17z" fill="#222026"/><path d="M5 25c0-7 7-11 19-11s19 4 19 11v3c0 6-7 9-19 9S5 34 5 28z" fill="#fbf9f5" stroke="#4d382b" stroke-width="1.6"/><path d="M18 28v4.5M24 27.5v5M30 28v4.5" stroke="#cfc4b8" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="paw right" viewBox="0 0 48 40"><path d="M13 26V9c0-6 4-9 11-9s11 3 11 9v17z" fill="#222026"/><path d="M5 25c0-7 7-11 19-11s19 4 19 11v3c0 6-7 9-19 9S5 34 5 28z" fill="#fbf9f5" stroke="#4d382b" stroke-width="1.6"/><path d="M18 28v4.5M24 27.5v5M30 28v4.5" stroke="#cfc4b8" stroke-width="1.8" stroke-linecap="round"/></svg>
       </div>
       <h2 id="desk-title" class="sr-only">Downloads</h2>
       <div class="tabs" role="tablist" aria-label="Escolha o sistema">
@@ -66,20 +66,31 @@
       </div>
 
       <div class="panel" role="tabpanel" id="macos" aria-labelledby="tab-macos" hidden>
-        <p class="req">macOS 11 ou mais novo. Não sabe qual é o seu Mac? Abra o menu da maçã e clique em <b>Sobre Este Mac</b>: “Chip Apple M1”, M2 e assim por diante é Apple Silicon; “Processador Intel” é Intel.</p>
-        <div class="downloads">
-          <a class="btn primary big" data-asset="GatoDeMesa-macOS-arm64.dmg" data-arch="arm"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar para Apple Silicon</a>
-          <a class="btn ghost big" data-asset="GatoDeMesa-macOS-x64.dmg" data-arch="x86"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Baixar para Intel</a>
-        </div>
-        <p class="meta" id="mac-guess"></p>
-        <p class="soon" hidden>A versão para Mac ainda está sendo gerada. Volte em alguns minutos.</p>
-        <ol class="steps">
-          <li><h3>Abra o .dmg e arraste o gato para Aplicativos</h3></li>
-          <li><h3>Na primeira vez, libere a abertura</h3><p>O app ainda não é autenticado pela Apple. Se o Mac disser que não pode abri-lo, vá em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, e clique em <b>Abrir Mesmo Assim</b>.</p>
-            <p class="hint">Se ele disser que o app está danificado, rode no Terminal:</p>
-            <div class="code"><code id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"</code><button class="btn ghost copy" data-copy="mac-cmd">Copiar</button></div></li>
-          <li><h3>Deixe o gato ver o teclado</h3><p>Em <b>Privacidade e Segurança</b>, ligue o Gato de Mesa em <b>Monitoramento de Entrada</b> e em <b>Acessibilidade</b>. Sem isso ele não acompanha o que você digita.</p></li>
+        <p class="req">macOS 11 ou mais novo, Apple Silicon ou Intel. O app ainda não passa pela verificação paga da Apple, então o jeito mais fácil é instalar pelo Terminal: assim o Mac não mostra o aviso “A Apple não pôde verificar…”.</p>
+        <ol class="steps steps-first">
+          <li><h3>Abra o Terminal</h3><p>Aperte <kbd>⌘</kbd> <kbd>Espaço</kbd>, digite <b>Terminal</b> e aperte <kbd>Enter</kbd>.</p></li>
+          <li><h3>Cole este comando e aperte Enter</h3>
+            <div class="code"><code id="mac-install">curl -fsSL https://devrafaelsoares.github.io/gato-de-mesa/instalar/mac.sh | bash</code><button class="btn ghost copy" data-copy="mac-install">Copiar</button></div>
+            <p class="hint">Ele escolhe a versão certa para o seu Mac, instala em Aplicativos e abre o gato. Não pede senha. Quer ver antes o que ele faz? <a href="mac.sh">Leia o instalador</a>.</p></li>
+          <li><h3>Deixe o gato ver o teclado</h3><p>Em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, ligue o Gato de Mesa em <b>Monitoramento de Entrada</b> e em <b>Acessibilidade</b>. Sem isso ele não acompanha o que você digita.</p></li>
         </ol>
+        <p class="soon" hidden>A versão para Mac ainda está sendo gerada. Volte em alguns minutos.</p>
+
+        <details class="alt">
+          <summary>Prefere baixar o .dmg pelo navegador?</summary>
+          <div class="downloads">
+            <a class="btn ghost big" data-asset="GatoDeMesa-macOS-arm64.dmg" data-arch="arm"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Apple Silicon (M1 ou mais novo)</a>
+            <a class="btn ghost big" data-asset="GatoDeMesa-macOS-x64.dmg" data-arch="x86"><svg class="os-icon" aria-hidden="true"><use href="#i-down"/></svg>Intel</a>
+          </div>
+          <p class="meta" id="mac-guess"></p>
+          <p>Abra o .dmg e arraste o gato para Aplicativos. Como o arquivo veio do navegador, na primeira vez o Mac diz que não pôde verificá-lo. Clique em <b>OK</b> (não em Mover para o Lixo) e então:</p>
+          <ol class="steps">
+            <li><h3>Abra Ajustes do Sistema, Privacidade e Segurança</h3><p>Role até o fim, onde aparece “O Gato de Mesa foi bloqueado”, clique em <b>Abrir Mesmo Assim</b> e confirme com sua senha.</p></li>
+            <li><h3>Ou libere pelo Terminal</h3>
+              <div class="code"><code id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"</code><button class="btn ghost copy" data-copy="mac-cmd">Copiar</button></div>
+              <p class="hint">Serve também quando o Mac diz que o app “está danificado”.</p></li>
+          </ol>
+        </details>
       </div>
 
       <div class="panel" role="tabpanel" id="linux" aria-labelledby="tab-linux" hidden>

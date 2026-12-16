@@ -289,6 +289,33 @@ code { font: 14px/1.7 ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas,
 .btn.copy { flex: none; padding: 6px 14px; font-size: 14px; background: var(--mat); min-width: 92px; justify-content: center; }
 .btn.copy[data-done] { background: #eef6e7; border-color: #b7cea2; }
 
+.steps-first { margin-top: 0; }
+kbd {
+  font: 700 13px/1 "Nunito", sans-serif;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--cap);
+  border: 1.5px solid var(--outline);
+  box-shadow: 0 2px 0 var(--cap-side);
+}
+.alt {
+  margin-top: 26px;
+  max-width: 720px;
+  border-top: 2px dotted var(--mat-line);
+  padding-top: 16px;
+}
+.alt summary {
+  cursor: pointer;
+  width: fit-content;
+  font: 600 17px/1.3 var(--display);
+  color: var(--link);
+  border-radius: 8px;
+}
+.alt summary::marker { color: var(--glow); }
+.alt[open] summary { margin-bottom: 16px; }
+.alt[open] > *:not(summary) { animation: panel-in 240ms var(--out); }
+.alt .downloads { margin-bottom: 8px; }
+.alt .steps { margin-top: 12px; }
 .browsers { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 26px; }
 .browsers > span { color: var(--muted); font-weight: 700; }
 .caps { display: flex; flex-wrap: wrap; gap: 8px; }

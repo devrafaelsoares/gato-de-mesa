@@ -94,9 +94,26 @@ jobs:
           key: electron-mac-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+      # With an Apple Developer ID in the secrets the app is signed and notarized, and Gatekeeper
+      # opens it without a warning. Without them it is signed ad hoc, and the download page
+      # points Mac users to the Terminal installer (instalar/mac.sh), which skips the warning.
+      - name: Build
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            # drop the ad hoc identity ("-") so electron-builder signs with the Developer ID in CSC_LINK
+            node -e 'const f="package.json",p=require("./"+f);delete p.build.mac.identity;require("fs").writeFileSync(f,JSON.stringify(p,null,2))'
+            npx electron-builder --mac dmg --arm64 --x64 --publish never -c.mac.notarize=true \
+              -c.mac.hardenedRuntime=true -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --arm64 --x64 --publish never
+          fi
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: release/*.dmg }
       - name: Publish
