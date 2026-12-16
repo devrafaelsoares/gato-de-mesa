@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell, systemPreferences } from "electron";
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { InputRelay } from "../application/inputRelay";
@@ -433,6 +433,10 @@ function openEditor(): void {
 }
 
 function createInputSource(): InputSource {
+    if (process.platform === "darwin") {
+        // macOS lets an app watch the keyboard only with Accessibility allowed: ask once, then wait
+        return new HookInput((p) => screen.screenToDipPoint(p), (ask) => systemPreferences.isTrustedAccessibilityClient(ask));
+    }
     if (process.platform !== "linux") return new HookInput((p) => screen.screenToDipPoint(p));
     let warned = false;
     return new LinuxEvdevInput(() => {

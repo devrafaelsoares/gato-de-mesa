@@ -19,12 +19,24 @@ const TO_EVDEV: Record<number, number> = {
 };
 const evdev = (code: number) => TO_EVDEV[code] ?? code;
 
-/** Global keyboard and mouse hook (libuiohook). Used on Windows. */
+/** How long to wait between checks while macOS has not yet allowed the hook */
+const RETRY_MS = 2000;
+
+/** Global keyboard and mouse hook (libuiohook). Used on Windows and macOS. */
 export class HookInput implements InputSource {
   private hook: UiohookApi | null = null;
+  private retry: ReturnType<typeof setTimeout> | null = null;
 
-  /** toDip converts physical pixels to the window system's coordinates */
-  constructor(private readonly toDip: (p: Point) => Point) {}
+  /**
+   * toDip converts physical pixels to the window system's coordinates.
+   * trusted, on macOS, says whether the app may watch the keyboard (Accessibility); with
+   * ask true it also shows the system's request. libuiohook throws when it may not, so the
+   * hook waits for the permission instead of taking the app down.
+   */
+  constructor(
+    private readonly toDip: (p: Point) => Point,
+    private readonly trusted: (ask: boolean) => boolean = () => true,
+  ) {}
 
   start(emit: (input: RawInput) => void): void {
     // Loaded lazily: the native module only exists where it is needed
@@ -37,13 +49,35 @@ export class HookInput implements InputSource {
     // positive rotation scrolls down
     hook.on("wheel", (e) => emit({ kind: "wheel", direction: e.rotation > 0 ? -1 : 1 }));
     hook.on("mousemove", (e) => emit({ kind: "point", ...this.toDip({ x: e.x, y: e.y }) }));
-    hook.start();
     this.hook = hook;
+    this.begin(true);
+  }
+
+  /** Starts the hook once it is allowed; until then checks again every few seconds */
+  private begin(firstTry: boolean): void {
+    this.retry = null;
+    if (!this.hook) return;
+    let started = false;
+    if (this.trusted(firstTry)) {
+      try {
+        this.hook.start();
+        started = true;
+      } catch (err) {
+        console.warn("O gato ainda não consegue ver o teclado:", err);
+      }
+    }
+    if (!started) this.retry = setTimeout(() => this.begin(false), RETRY_MS);
   }
 
   stop(): void {
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
     this.hook?.removeAllListeners();
-    this.hook?.stop();
+    try {
+      this.hook?.stop();
+    } catch {
+      /* it never started: macOS had not allowed it yet */
+    }
     this.hook = null;
   }
 }
