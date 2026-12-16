@@ -432,11 +432,38 @@ function openEditor(): void {
     editor.on("closed", () => (editor = null));
 }
 
+/** macOS: the cat cannot see the keyboard until Accessibility is allowed for this copy of the app */
+async function tellAccessibility(): Promise<void> {
+    // the cat has no Dock icon, so bring the app forward or the message opens behind other windows
+    app.focus({ steal: true });
+    const { response } = await dialog.showMessageBox({
+        type: "info",
+        message: "O gato ainda não consegue ver o teclado",
+        detail:
+            "Em Ajustes do Sistema, Privacidade e Segurança, Acessibilidade, ligue o Gato de Mesa.\n\n" +
+            "Se ele já aparece ligado, selecione-o, clique em − para remover e ligue de novo: depois de " +
+            "reinstalar, o Mac guarda a permissão da cópia antiga. O gato começa a digitar assim que ela valer.",
+        buttons: ["Abrir Acessibilidade", "Depois"],
+        defaultId: 0,
+    });
+    if (response === 0) void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
+}
+
 function createInputSource(): InputSource {
     if (process.platform === "darwin") {
         // macOS lets an app watch the keyboard only with Accessibility allowed: ask once, then wait
         // macOS already reports the pointer in points, and has no screenToDipPoint (it would throw)
-        return new HookInput((p) => p, (ask) => systemPreferences.isTrustedAccessibilityClient(ask));
+        const askedAt = Date.now();
+        let told = false;
+        return new HookInput((p) => p, (ask) => {
+            const trusted = systemPreferences.isTrustedAccessibilityClient(ask);
+            // still not allowed a while after the system's request: say what to do, once
+            if (!trusted && !told && Date.now() - askedAt > 8000) {
+                told = true;
+                void tellAccessibility();
+            }
+            return trusted;
+        });
     }
     if (process.platform !== "linux") return new HookInput((p) => screen.screenToDipPoint(p));
     let warned = false;
