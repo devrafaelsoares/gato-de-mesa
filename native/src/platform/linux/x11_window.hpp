@@ -2,6 +2,8 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/XShm.h>
+// X11/X.h defines `#define None 0L`, which breaks `enum class ... { None, ... }`
+#undef None
 
 #include <memory>
 #include <string>
@@ -14,44 +16,6 @@ namespace gato {
 
 class CatApp;
 
-/** Right-click menu drawn by the app: popups that stack to the right */
-class X11Menu {
- public:
-  X11Menu(Display* dpy, Visual* visual, Colormap cmap, const std::string& assetDir);
-  ~X11Menu();
-  void open(std::vector<MenuItem> items, int x, int y, double nowMs);
-  void close();
-  bool isOpen() const { return !levels_.empty(); }
-  bool owns(Window w) const;
-  void handle(const XEvent& e, double nowMs);
-  /** Closes a menu the pointer left long ago (Wayland apps never report clicks to it) */
-  void tick(double nowMs);
-
- private:
-  struct Level {
-    std::vector<MenuItem>* items;
-    Window win;
-    int x, y, w, h;
-    std::vector<int> rowY;
-    int hover = -1;
-    Image img;
-  };
-  void openLevel(std::vector<MenuItem>* items, int x, int y);
-  void draw(Level& level);
-  int levelAt(int rx, int ry) const;
-  int rowAt(const Level& level, int ry) const;
-  void activate(Level& level, int row);
-
-  Display* dpy_;
-  Visual* visual_;
-  Colormap cmap_;
-  GC gc_ = nullptr;
-  Font font_;
-  std::vector<MenuItem> items_;
-  std::vector<std::unique_ptr<Level>> levels_;
-  double openedAt_ = 0, leftAt_ = -1;
-};
-
 /** The cat's window on X11 (and XWayland): ARGB, borderless, always on top */
 class X11Window : public CatWindow {
  public:
@@ -61,9 +25,10 @@ class X11Window : public CatWindow {
   int fd() const { return ConnectionNumber(dpy_); }
   bool running() const { return running_; }
   void stopRunning() { running_ = false; }
-  /** Dispatches every pending X event to the app or the menu */
+  /** Dispatches every pending X event to the app or its settings panel */
   void processEvents(CatApp& app, double nowMs);
-  X11Menu& menu() { return *menu_; }
+  /** Closes a panel the pointer left long ago, where the grab could not catch clicks elsewhere (Wayland) */
+  void tick(CatApp& app, double nowMs);
 
   void resize(int width, int height) override;
   void move(int x, int y) override;
@@ -71,8 +36,11 @@ class X11Window : public CatWindow {
   Rect desktop() override;
   Rect workArea(Point near) override;
   void present(const Image& frame) override;
-  void popupMenu(std::vector<MenuItem> items, int screenX, int screenY) override;
+  void showPanel(const Image& frame, int x, int y) override;
+  void hidePanel() override;
+  double uiScale() override;
   std::optional<Point> cursor() override;
+  void holdPointer(bool hold) override;
   void quit() override { running_ = false; }
 
  private:
@@ -81,6 +49,12 @@ class X11Window : public CatWindow {
   void put();
   void setFixedSize();
   void refreshPosition();
+  /** Panel events; false when the event is not the panel's */
+  bool handlePanel(CatApp& app, const XEvent& e, double nowMs);
+
+  Window grabLayer_ = 0;
+  Cursor blankCursor_ = 0;
+  double grabbedAt_ = 0;
 
   Display* dpy_ = nullptr;
   int screen_ = 0;
@@ -94,7 +68,14 @@ class X11Window : public CatWindow {
   int w_ = 1, h_ = 1, x_ = 0, y_ = 0;
   bool running_ = true;
   bool hasFrame_ = false;
-  std::unique_ptr<X11Menu> menu_;
+
+  // the settings panel's window
+  Window panel_ = 0;
+  XImage* panelImage_ = nullptr;
+  int panelW_ = 0, panelH_ = 0, panelX_ = 0, panelY_ = 0;
+  bool panelGrabbed_ = false;
+  double panelLeftAt_ = -1;
+  bool panelPressed_ = false;
 };
 
 }  // namespace gato

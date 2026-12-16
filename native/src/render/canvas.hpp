@@ -1,6 +1,7 @@
 #pragma once
 // A tiny software 2D renderer: premultiplied ARGB images, anti-aliased
 // polygon fill, strokes and transformed image blits. Just what the cat needs.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -41,6 +42,7 @@ class Path {
   Path& moveTo(double x, double y);
   Path& lineTo(double x, double y);
   Path& quadTo(double cx, double cy, double x, double y);
+  Path& cubicTo(double c1x, double c1y, double c2x, double c2y, double x, double y);
   Path& close();
   Path& ellipse(double cx, double cy, double rx, double ry, bool hole = false);
   Path& rect(double x, double y, double w, double h);

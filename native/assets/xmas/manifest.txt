@@ -1,0 +1,10 @@
+scale 2
+origin -24 0
+hat 81.00 12.00
+hat-pom 138.50 36.50
+scarf 63.50 95.00
+scarf-tails 64.50 104.50
+bell 99.00 112.00
+scarf-back 64.00 83.00
+tail-bell 162.00 106.00
+tail-bell-swing 164.00 109.50

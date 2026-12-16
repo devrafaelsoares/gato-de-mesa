@@ -23,7 +23,10 @@ const PAW_REACH = 108;
 /** Farther than the paws reach, but still close enough to be watched */
 const NOTICE_REACH = 170;
 const DESK_FRONT = 200;
+/** In front of the face, above the chin: a cat never leaps at its own face; there it only watches (and gets petted) */
+const FACE = { x: 100, halfWidth: 52, chin: 104 };
 export function withinPawReach(p: { x: number; y: number }): boolean {
+  if (p.y < FACE.chin && Math.abs(p.x - FACE.x) < FACE.halfWidth) return false;
   return p.y <= DESK_FRONT && SHOULDERS.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= PAW_REACH);
 }
 

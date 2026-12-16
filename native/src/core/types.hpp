@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace gato {
 
@@ -25,10 +27,17 @@ struct Skin {
   std::string id;
   std::string name;
   Pattern pattern;
-  uint32_t body, belly, accent, eyeLeft, eyeRight;
+  uint32_t body, belly, accent, accent2, eyeLeft, eyeRight, nose;
+  /** Long fur: a bushy tail */
+  bool fluffy = false;
 };
 
 enum class Size { Big, Small, Mini };
+
+/** Seasonal outfit drawn over any coat */
+enum class Theme { Off, Christmas };
+/** What the user picked: a theme, or let the calendar decide */
+enum class ThemeChoice { Auto, Off, Christmas };
 
 struct Settings {
   std::string skinId = "preto-verde";
@@ -37,18 +46,41 @@ struct Settings {
   uint32_t mouseColor = 0xefe9dc;
   bool privacy = false;
   bool greenScreen = false;
+  ThemeChoice theme = ThemeChoice::Auto;
+  /** A caught cursor is held for a few seconds (any key lets go) */
+  bool pointerGrab = true;
+  /** Domains study mode closes (subdomains included); empty until loaded means the defaults */
+  std::vector<std::string> blockedSites;
+  /** Listen for the browser extension's focus guard */
+  bool focusGuard = true;
+  /** Study mode: off (nullopt), until a wall-clock time (ms since 1970), or 0 for until turned off */
+  std::optional<double> studyUntil;
+  /** Length of a study block, to start the next one after the break; nullopt for "until turned off" */
+  std::optional<double> studyLength;
+  /** The break between study blocks runs until this wall-clock time */
+  std::optional<double> breakUntil;
+  /** Tabs the cat closed today, for the score */
+  std::string closedDay;
+  int closedCount = 0;
   std::optional<std::pair<int, int>> position;
 };
 
 /** What the cat reacts to, already independent of OS and device */
 struct CatInput {
-  enum class Type { Key, Button, Wheel, Gaze } type;
+  /** Distraction: the focus guard closed a distracting site (site id, name from the user's own list);
+   *  Stern: a stern face for ms; Say: a line over the head (label); Celebrate: a dance for ms;
+   *  Break: a study break with coffee for ms (0 ends it) */
+  enum class Type { Key, Button, Wheel, Gaze, Distraction, Stern, Say, Celebrate, Break } type;
   int code = 0;
   std::string label;
   bool down = false;
   MouseButton which = MouseButton::Left;
   int direction = 0;
   double x = 0, y = 0;
+  double ms = 0;
+  std::string site, name;
+  /** Gaze: where the pointer really is, in drawing units, when known */
+  std::optional<std::pair<double, double>> at;
 };
 
 /** The keyboard and pointer the user is touching right now */

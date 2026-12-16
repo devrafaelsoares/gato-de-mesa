@@ -47,7 +47,6 @@ struct Rect { double x, y, width, height; };
 #include <vector>
 
 #include "../render/canvas.hpp"
-#include "menu.hpp"
 
 namespace gato {
 
@@ -63,9 +62,17 @@ class CatWindow {
   /** The work area of the monitor under this point, without panels */
   virtual Rect workArea(Point around) = 0;
   virtual void present(const Image& frame) = 0;
-  virtual void popupMenu(std::vector<MenuItem> items, int screenX, int screenY) = 0;
+  /** The settings panel's own window, beside the cat: the app draws it, the platform shows the image at
+   *  (x, y) (screen pixels, keeping it above everything) and sends its events to CatApp::panel*(). */
+  virtual void showPanel(const Image& frame, int x, int y) = 0;
+  virtual void hidePanel() = 0;
+  /** Device pixels per CSS pixel, for the panel (1 on a plain screen, 2 on HiDPI) */
+  virtual double uiScale() { return 1; }
   /** Where the pointer is, when the platform can tell */
   virtual std::optional<Point> cursor() = 0;
+  /** While the cat holds a caught cursor: hide the pointer and swallow clicks, never the keyboard.
+   *  Must let go on its own after a few seconds, whatever happens. */
+  virtual void holdPointer(bool hold) { (void)hold; }
   virtual void quit() = 0;
 };
 

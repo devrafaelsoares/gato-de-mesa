@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../../app/cat_app.hpp"
+#include "../../app/system.hpp"
 #include "../../app/ini_settings_store.hpp"
 #include "evdev_input.hpp"
 #include "x11_window.hpp"
@@ -30,7 +31,7 @@ std::string findAssets() {
   std::error_code ec;
   const fs::path exe = fs::read_symlink("/proc/self/exe", ec).parent_path();
   for (const fs::path& dir : {exe / "assets", exe.parent_path() / "assets", exe / "../share/gato-de-mesa/assets"})
-    if (fs::exists(dir / "glyphs-menu.png")) return dir.string();
+    if (fs::exists(dir / "glyphs-panel-400-14.png")) return dir.string();
   return "assets";
 }
 
@@ -60,8 +61,13 @@ void notify(const char* title, const char* body) {
 
 }  // namespace
 
-int main() {
-  if (!firstInstance()) return 0;
+int main(int argc, char** argv) {
+  // --instalar: the browser extension's installer page; served by the cat, so a running one is used
+  const bool installer = argc > 1 && std::string(argv[1]) == "--instalar";
+  if (!firstInstance()) {
+    if (installer) gato::openWithSystem("http://127.0.0.1:" + std::to_string(gato::FOCUS_BRIDGE_PORT) + "/instalar");
+    return 0;
+  }
   std::signal(SIGINT, [](int) { stopRequested = 1; });
   std::signal(SIGTERM, [](int) { stopRequested = 1; });
   std::signal(SIGCHLD, SIG_IGN);  // notify-send reaps itself
@@ -84,14 +90,15 @@ int main() {
   IniSettingsStore store(settingsFile());
   CatApp app(assets, store, input, window);
   app.start(monotonicMs());
+  if (installer) app.openInstaller();
 
   std::vector<pollfd> fds;
   while (window.running() && !stopRequested) {
     double now = monotonicMs();
     window.processEvents(app, now);
-    window.menu().tick(now);
     double wait = app.tick(now);
-    if (window.menu().isOpen()) wait = std::min(wait, 250.0);
+    window.tick(app, now);
+    if (app.panelOpen()) wait = std::min(wait, 250.0);
 
     fds.clear();
     fds.push_back({window.fd(), POLLIN, 0});

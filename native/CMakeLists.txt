@@ -12,12 +12,14 @@ file(GLOB SHARED src/core/*.cpp src/app/*.cpp src/render/*.cpp)
 if(WIN32)
   # one .exe with no runtime DLLs to install
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-  add_executable(gato-de-mesa WIN32 ${SHARED} src/platform/windows/main.cpp)
+  # the icon (window, taskbar, shortcuts, "Aplicativos instalados"), version details and manifest
+  add_executable(gato-de-mesa WIN32 ${SHARED} src/platform/windows/main.cpp packaging/windows/gato-de-mesa.rc)
   target_compile_definitions(gato-de-mesa PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-  target_link_libraries(gato-de-mesa PRIVATE user32 gdi32)
+  target_link_libraries(gato-de-mesa PRIVATE user32 gdi32 shell32 ws2_32)
   if(MSVC)
     target_compile_options(gato-de-mesa PRIVATE /utf-8 /W3)
-    target_link_options(gato-de-mesa PRIVATE /ENTRY:wWinMainCRTStartup)
+    # the manifest comes from the .rc
+    target_link_options(gato-de-mesa PRIVATE /ENTRY:wWinMainCRTStartup /MANIFEST:NO)
   else()
     target_link_options(gato-de-mesa PRIVATE -municode -static)
   endif()
@@ -30,4 +32,5 @@ endif()
 
 # the sprites travel next to the program
 add_custom_command(TARGET gato-de-mesa POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:gato-de-mesa>/assets)
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:gato-de-mesa>/assets
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/../extension $<TARGET_FILE_DIR:gato-de-mesa>/extension)

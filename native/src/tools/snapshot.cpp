@@ -21,10 +21,23 @@ int main(int argc, char** argv) {
   if (state == "mouse") { pose.right = RightPaw::Mouse; pose.button = MouseButton::Left; pose.gaze = {-0.6, 0.4}; }
   if (state == "sleep") { pose.sleeping = true; pose.eyes = Eyes::Closed; }
   if (state == "pet") { pose.petting = true; pose.eyes = Eyes::Happy; pose.excited = true; }
+  if (state == "xmas" || state == "caught") view.setTheme(Theme::Christmas);
+  if (state == "caught") { pose.hunt = Hunt::Pounce; pose.hunting = true; pose.pointer = Gaze{40, 175}; pose.gaze = {-0.5, 0.5}; }
   if (state == "drag") view.setDragging(true, 0);
-  if (state == "key") view.bubble({"Ctrl+S", Paw::Left, false}, 1900);
+  if (state == "key") view.bubble({"Ctrl+S", Paw::Left, Bubble::At::Paw}, 1900);
+  if (state == "stern") { pose.stern = true; view.bubble({"Foco!", Paw::Left, Bubble::At::Head}, 1500); }
+  if (state == "drowsy") pose.drowsy = 0.8;
+  if (state == "yawn") pose.yawning = true;
+  if (state == "break") pose.onBreak = true;
+  if (state == "party") pose.celebrating = true;
+  if (state == "stalk") { pose.hunt = Hunt::Wiggle; pose.hunting = true; pose.gaze = {-0.5, 0.3}; }
+  if (state == "missed") { pose.hunt = Hunt::Pounce; pose.hunting = true; pose.gaze = {0.5, 0.3}; }
   Image frame;
-  for (int i = 0; i <= 120; i++) view.render(pose, i * 16.0, frame);
+  for (int i = 0; i <= 120; i++) {
+    if (state == "caught" && i == 30) pose.hunt = Hunt::Caught;
+    if (state == "missed" && i == 30) pose.hunt = Hunt::Missed;
+    view.render(pose, i * 16.0, frame);
+  }
   FILE* f = std::fopen(argv[3], "wb");
   std::fprintf(f, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", frame.w, frame.h);
   for (uint32_t p : frame.px) {

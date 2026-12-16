@@ -1,18 +1,49 @@
 <!doctype html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
   <title>Gato de Mesa</title>
   <link rel="stylesheet" href="panel.css">
   <style>
-    html, body { margin: 0; background: transparent; overflow: hidden; }
-    body { padding: 6px; }
-    .panel { box-shadow: 0 10px 30px rgba(15, 20, 30, .45); }
+    html,
+    body {
+      margin: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    body {
+      padding: 6px;
+    }
+
+    .panel {
+      box-shadow: 0 10px 30px rgba(15, 20, 30, .45);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 12px);
+    }
+
+    .panel .tabs,
+    .panel footer {
+      flex: none;
+    }
+
+    .panel #pane {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      margin: 0 -6px;
+      padding: 0 6px 4px;
+    }
   </style>
 </head>
+
 <body>
   <div id="panel"></div>
   <script src="../dist/menu.js"></script>
 </body>
+
 </html>

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <random>
 
 #include "../core/catalog.hpp"
@@ -17,6 +18,8 @@ constexpr double PICK_UP_PX = 5;
 constexpr double CURSOR_POLL_MS = 120;
 // Frames per second the cat needs: smooth while active, slow while resting
 constexpr double BUSY_MS = 1000.0 / 60, IDLE_MS = 1000.0 / 10, ASLEEP_MS = 1000.0 / 6;
+// falling snow needs a few more frames than a resting cat
+constexpr double FESTIVE_MS = 1000.0 / 24;
 constexpr uint32_t GREEN_SCREEN = 0xff00b140;
 
 double random01() {
@@ -25,6 +28,18 @@ double random01() {
 }
 
 }  // namespace
+
+/** Today's month (1..12) and day, local time */
+static std::pair<int, int> monthDay() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  return {local.tm_mon + 1, local.tm_mday};
+}
 
 double monotonicMs() {
   using namespace std::chrono;
@@ -42,14 +57,16 @@ CatApp::CatApp(std::string assetDir, SettingsStore& store, InputSource& input, C
           [this] {
             const Point p = window_.position();
             const auto [w, h] = size();
-            // the head sits at x = 100 of a drawing spanning -24..200
-            return Point{p.x + w * (124.0 / 224.0), p.y + h / 3.0};
+            return Rect{p.x, p.y, static_cast<double>(w), static_cast<double>(h)};
           },
           [this] { return window_.desktop(); }, [this](const CatInput& in) { onInput(in); },
           [this](const Devices& d) {
             renderer_.showDevices(d);
             wake();
-          }) {}
+          }),
+      study_(Study::Host{[this]() -> const Settings& { return settings_; }, [this](const Settings& s) { apply(s); },
+                         [this](const CatInput& in) { onInput(in); }, assetDir}),
+      panel_(assetDir) {}
 
 std::pair<int, int> CatApp::size() const {
   const int w = widthFor(settings_.size);
@@ -70,23 +87,109 @@ void CatApp::start(double nowMs) {
     const Rect work = window_.workArea(window_.cursor().value_or(Point{0, 0}));
     window_.move(static_cast<int>(work.x + work.width - w - 40), static_cast<int>(work.y + work.height - h - 20));
   }
+  refreshTheme();
   relay_.start(nowMs);
+  study_.start();
 }
 
-void CatApp::stop() { relay_.stop(); }
+void CatApp::stop() {
+  if (holdingPointer_) window_.holdPointer(false);
+  holdingPointer_ = false;
+  relay_.stop();
+  study_.stop();
+  closePanel();
+}
+
+/** "Automático" turns Christmas on and off by itself, even if the app never restarts */
+void CatApp::refreshTheme() {
+  const auto [month, day] = monthDay();
+  renderer_.setTheme(activeTheme(settings_.theme, month, day));
+  nextThemeCheck_ = now_ + 60000;
+}
 
 void CatApp::apply(const Settings& next) {
   const bool resized = next.size != settings_.size;
+  const Settings before = settings_;
   settings_ = next;
   store_.save(settings_);
   const auto [w, h] = size();
   renderer_.setup(resolveSkin(settings_), w);
   renderer_.setDesk(settings_.keyboardColor, settings_.mouseColor, settings_.greenScreen ? GREEN_SCREEN : 0);
   if (resized) window_.resize(w, h);
+  refreshTheme();
+  study_.settingsChanged(before);
+  if (panel_.isOpen()) panel_.setModel(panelModel());
   wake();
 }
 
+// ---------------------------------------------------------------- settings panel
+
+PanelModel CatApp::panelModel() const {
+  return {settings_, relay_.devices(), study_.statusLine(), study_.closedToday(), study_.extensionConnected()};
+}
+
+void CatApp::togglePanel() {
+  if (panel_.isOpen()) return closePanel();
+  PanelHandlers on;
+  on.update = [this](const Settings& s) { apply(s); };
+  on.study = [this](int minutes) {
+    study_.startStudy(minutes);
+    panel_.setModel(panelModel());
+  };
+  on.installer = [this] {
+    closePanel();
+    study_.openInstaller();
+  };
+  on.quit = [this] {
+    closePanel();
+    window_.quit();
+  };
+  on.close = [this] { closePanel(); };
+  const double scale = window_.uiScale();
+  const auto [w, h] = size();
+  const Point at = window_.position();
+  const Rect work = window_.workArea({at.x + w / 2.0, at.y + h / 2.0});
+  panel_.setMaxHeight(static_cast<int>(std::max(240.0, work.height - 16)));
+  panel_.open(panelModel(), on, scale);
+  // beside the cat, on whichever side has room, bottom-aligned with it (src/main/menuWindow.ts)
+  const int pw = panel_.width(), gap = static_cast<int>(std::lround(8 * scale));
+  const bool left = at.x - pw - gap >= work.x;
+  panelX_ = static_cast<int>(left ? at.x - pw - gap : std::min(at.x + w + gap, work.x + work.width - pw));
+  panelBottom_ = static_cast<int>(std::min(at.y + h, work.y + work.height - 8));
+  nextPanelModel_ = now_ + 1000;
+  showPanel(now_);
+}
+
+void CatApp::showPanel(double nowMs) {
+  static Image img;
+  panel_.render(img, nowMs);
+  // it grows and shrinks with its tab, keeping its bottom edge
+  const Point at = window_.position();
+  const Rect work = window_.workArea({at.x, at.y});
+  panelY_ = static_cast<int>(std::max(work.y + 8, static_cast<double>(panelBottom_ - img.h)));
+  window_.showPanel(img, panelX_, panelY_);
+}
+
+void CatApp::closePanel() {
+  if (!panel_.isOpen()) return;
+  panel_.close();
+  window_.hidePanel();
+}
+
+void CatApp::panelPointerMove(double x, double y) { panel_.pointerMove(x, y); }
+void CatApp::panelPointerLeave() { panel_.pointerLeave(); }
+void CatApp::panelPointerDown(double x, double y, double nowMs) { panel_.pointerDown(x, y, nowMs); }
+void CatApp::panelPointerUp(double x, double y, double nowMs) { panel_.pointerUp(x, y, nowMs); }
+void CatApp::panelWheel(int direction) { panel_.wheel(direction); }
+void CatApp::panelText(const std::string& utf8, double nowMs) { panel_.text(utf8, nowMs); }
+void CatApp::panelKey(PanelKey key, double nowMs) { panel_.key(key, nowMs); }
+
 void CatApp::onInput(const CatInput& input) {
+  // any key lets go of a held cursor at once
+  if (input.type == CatInput::Type::Key && input.down && holdingPointer_) {
+    holdingPointer_ = false;
+    window_.holdPointer(false);
+  }
   if (auto bubble = brain_.handle(input); bubble && !settings_.privacy) renderer_.bubble(*bubble, now_);
   wake();
 }
@@ -97,14 +200,13 @@ void CatApp::pointerDown(MouseButton button, double, double, double screenX, dou
     drag_ = Drag{screenX, screenY, window_.position(), false};
     return;
   }
-  if (button == MouseButton::Right) {
-    MenuActions actions{[this](const Settings& s) { apply(s); }, [this] { window_.quit(); }};
-    window_.popupMenu(buildMenu(settings_, relay_.devices(), actions), static_cast<int>(screenX), static_cast<int>(screenY));
-  }
+  if (button == MouseButton::Right) togglePanel();
 }
 
 void CatApp::pointerMove(double x, double y, double screenX, double screenY, double nowMs) {
   now_ = nowMs;
+  // over our own window the position is exact, also under Wayland: right where the cat hunts
+  relay_.syncPointer({screenX, screenY}, nowMs, true);
   if (drag_) {
     const double dx = screenX - drag_->sx, dy = screenY - drag_->sy;
     if (!drag_->moved && std::hypot(dx, dy) < PICK_UP_PX) return;
@@ -148,8 +250,16 @@ double CatApp::tick(double nowMs) {
     lastCursor_ = c;
   }
 
+  if (nowMs >= nextThemeCheck_) refreshTheme();
+
   if (nowMs >= nextFrame_) {
     const Pose pose = brain_.pose(settings_.privacy);
+    // caught the cursor: the pointer is the cat's while it holds it
+    const bool hold = pose.hunt == Hunt::Caught && settings_.pointerGrab && !settings_.privacy && !drag_;
+    if (hold != holdingPointer_) {
+      holdingPointer_ = hold;
+      window_.holdPointer(hold);
+    }
     renderer_.render(pose, nowMs, frame_);
     window_.present(frame_);
     const Pace pace = renderer_.pace();
@@ -162,10 +272,20 @@ double CatApp::tick(double nowMs) {
       frames = 0;
       since = nowMs;
     }
-    nextFrame_ = nowMs + (pace == Pace::Busy ? BUSY_MS : pace == Pace::Idle ? IDLE_MS : ASLEEP_MS);
+    nextFrame_ = nowMs + (pace == Pace::Busy ? BUSY_MS : pace == Pace::Asleep ? ASLEEP_MS : renderer_.festive() ? FESTIVE_MS : IDLE_MS);
   }
 
-  double wait = std::min(nextFrame_, nextCursorPoll_) - nowMs;
+  const double studyWait = study_.tick(nowMs);
+  double wait = std::min({nextFrame_ - nowMs, nextCursorPoll_ - nowMs, studyWait});
+  if (panel_.isOpen()) {
+    // the study countdown and the extension's state keep moving while it is open
+    if (nowMs >= nextPanelModel_) {
+      nextPanelModel_ = nowMs + 1000;
+      panel_.setModel(panelModel());
+    }
+    if (panel_.isOpen() && panel_.dirty(nowMs)) showPanel(nowMs);
+    if (panel_.isOpen()) wait = std::min({wait, panel_.wait(nowMs), nextPanelModel_ - nowMs});
+  }
   const double gaze = relay_.nextDue(nowMs);
   if (gaze >= 0) wait = std::min(wait, gaze);
   return std::max(0.0, wait);

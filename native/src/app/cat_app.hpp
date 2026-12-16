@@ -5,7 +5,9 @@
 #include "../core/cat_brain.hpp"
 #include "../render/cat_renderer.hpp"
 #include "input_relay.hpp"
+#include "panel.hpp"
 #include "ports.hpp"
+#include "study.hpp"
 
 namespace gato {
 
@@ -30,10 +32,25 @@ class CatApp {
   void pointerMove(double x, double y, double screenX, double screenY, double nowMs);
   void pointerUp(MouseButton button, double nowMs);
 
+  /** Events over the settings panel's window, in its own device pixels */
+  void panelPointerMove(double x, double y);
+  void panelPointerLeave();
+  void panelPointerDown(double x, double y, double nowMs);
+  void panelPointerUp(double x, double y, double nowMs);
+  void panelWheel(int direction);
+  void panelText(const std::string& utf8, double nowMs);
+  void panelKey(PanelKey key, double nowMs);
+  /** A click outside it, or it lost focus: it closes like a menu */
+  void closePanel();
+  bool panelOpen() const { return panel_.isOpen(); }
+  bool panelWantsKeyboard() const { return panel_.wantsKeyboard(); }
+
   /** Runs whatever is due; returns milliseconds until it is needed again */
   double tick(double nowMs);
 
   const Settings& settings() const { return settings_; }
+  /** Opens the browser extension's installer page */
+  void openInstaller() { study_.openInstaller(); }
   /** Window size for the current settings */
   std::pair<int, int> size() const;
 
@@ -41,6 +58,10 @@ class CatApp {
   void apply(const Settings& next);
   void onInput(const CatInput& input);
   void wake() { nextFrame_ = 0; }
+  void refreshTheme();
+  void togglePanel();
+  PanelModel panelModel() const;
+  void showPanel(double nowMs);
 
   std::string assetDir_;
   SettingsStore& store_;
@@ -56,6 +77,14 @@ class CatApp {
   std::optional<Point> lastCursor_;
   struct Drag { double sx, sy; Point origin; bool moved; };
   std::optional<Drag> drag_;
+  double nextThemeCheck_ = 0;
+  bool holdingPointer_ = false;
+  /** Study mode, the browser extension's bridge and its installer page */
+  Study study_;
+  /** The settings panel, beside the cat: the same one as the TS version */
+  SettingsPanel panel_;
+  int panelX_ = 0, panelY_ = 0, panelBottom_ = 0;
+  double nextPanelModel_ = 0;
 };
 
 }  // namespace gato

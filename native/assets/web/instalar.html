@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gato de Mesa · Instalar a extensão</title>
+  <link rel="icon" href="/instalar/gato.png">
+  <link rel="stylesheet" href="/instalar/instalar.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-in">
+      <img class="logo" src="/instalar/gato.png" alt="" width="96" height="96">
+      <div>
+        <p class="kicker">Gato de Mesa</p>
+        <h1>Deixe o gato fechar as distrações por você</h1>
+        <p class="lead">Com a extensão no navegador, no modo estudo ele fecha de verdade as abas dos sites da sua lista, com direito a show no terminal.</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="status" id="status" data-on="false" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <p class="status-title" id="status-title">Esperando a extensão…</p>
+        <p class="status-text" id="status-text">Esta página avisa sozinha quando ela se conectar ao gato.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="install-title">
+      <h2 id="install-title">Instalar em 3 passos</h2>
+
+      <ol class="steps">
+        <li class="step">
+          <span class="num" aria-hidden="true">1</span>
+          <div class="body">
+            <h3>Escolha o navegador e abra a página de extensões</h3>
+            <div class="caps" id="browsers" role="radiogroup" aria-label="Navegador"></div>
+            <p class="hint" id="no-browser" hidden>Não achei Chrome, Brave, Edge, Vivaldi nem Firefox neste computador.</p>
+            <div class="row" id="open-row">
+              <button class="btn primary" id="open">Abrir a página de extensões</button>
+              <code class="path" id="page"></code>
+              <button class="btn ghost" data-copy="page">Copiar endereço</button>
+            </div>
+          </div>
+        </li>
+
+        <li class="step">
+          <span class="num" aria-hidden="true">2</span>
+          <div class="body" id="step-load"></div>
+        </li>
+
+        <li class="step">
+          <span class="num" aria-hidden="true">3</span>
+          <div class="body">
+            <h3>Pronto</h3>
+            <p>O quadro lá em cima fica verde quando a extensão se conectar. Fixe o ícone do gato na barra do navegador para ligar o foco direto por lá.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="problem" id="problem" role="alert" hidden></p>
+    </section>
+
+    <div class="grid">
+      <section class="card" aria-labelledby="study-title">
+        <h2 id="study-title">Modo estudo</h2>
+        <p class="study-now" id="study-now">Modo estudo desligado</p>
+        <p class="hint" id="score">Nenhuma distração fechada hoje</p>
+        <div class="caps" role="group" aria-label="Começar o modo estudo">
+          <button class="cap" data-study="25">25 min</button>
+          <button class="cap" data-study="50">50 min</button>
+          <button class="cap" data-study="0">Sem tempo</button>
+        </div>
+        <p class="hint">25 e 50 minutos terminam com uma pausa de 5 ou 10 minutos.</p>
+        <button class="btn stop" id="study-off" data-study="off" hidden>Desligar o modo estudo</button>
+      </section>
+
+      <section class="card" aria-labelledby="sites-title">
+        <h2 id="sites-title">Sites que ele fecha</h2>
+        <ul class="sites" id="sites" aria-labelledby="sites-title"></ul>
+        <p class="hint" id="sites-empty" hidden>Nenhum site na lista: no modo estudo ele não fecha nada.</p>
+        <form class="add" id="add" autocomplete="off">
+          <input id="site" type="text" inputmode="url" spellcheck="false" placeholder="ex.: youtube.com" aria-label="Site para fechar">
+          <button class="btn primary" type="submit">Adicionar</button>
+        </form>
+        <p class="hint" id="sites-hint">Vale para o endereço e todas as páginas dele, como m.youtube.com.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p>Tudo fica no seu computador: esta página só conversa com o gato, em 127.0.0.1. A extensão não envia o que você navega para lugar nenhum.</p>
+  </footer>
+
+  <script src="/instalar/instalar.js"></script>
+</body>
+</html>

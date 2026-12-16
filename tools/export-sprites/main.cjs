@@ -15,8 +15,12 @@ const MENU_CHARS = (() => {
   let s = "";
   for (let c = 32; c < 127; c++) s += String.fromCharCode(c);
   for (let c = 160; c < 256; c++) s += String.fromCharCode(c);
-  return s + "▸✓●…·–—";
+  return s + "▸✓●…·–—×“”‘’";
 })();
+
+/** The settings panel's font stack and the sizes it uses, as in static/panel.css */
+const PANEL_STACK = `ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif`;
+const PANEL_FONTS = [[400, 12], [400, 13], [400, 14], [600, 13], [600, 14], [700, 16], [400, 18], [400, 20]];
 
 /** Bounding box of the non-transparent pixels of a BGRA bitmap */
 function opaqueBox(bitmap, width, height) {
@@ -43,13 +47,38 @@ async function main() {
   await win.loadFile(path.join(__dirname, "page.html"));
   const call = (expr) => win.webContents.executeJavaScript(expr);
 
+  // SPRITES=glyphs: only the glyph atlases, the sprites stay as they are
+  if (process.env.SPRITES === "glyphs") { await exportGlyphs(call); return app.quit(); }
+
+  // the Christmas outfit, drawn over any coat
+  {
+    const dir = path.join(OUT, "xmas");
+    fs.mkdirSync(dir, { recursive: true });
+    const manifest = [`scale ${SCALE}`, `origin ${VIEW.x} ${VIEW.y}`];
+    for (const layer of await call("xmasLayers()")) {
+      await call(`prepareXmas(${JSON.stringify(layer)})`);
+      await new Promise((r) => setTimeout(r, 60));
+      const image = await win.webContents.capturePage();
+      const size = image.getSize();
+      const box = opaqueBox(image.toBitmap(), size.width, size.height);
+      if (!box) throw new Error(`xmas ${layer}: nothing drawn`);
+      fs.writeFileSync(path.join(dir, `${layer}.png`), image.crop(box).toPNG());
+      manifest.push(`${layer} ${(box.x / SCALE + VIEW.x).toFixed(2)} ${(box.y / SCALE + VIEW.y).toFixed(2)}`);
+    }
+    fs.writeFileSync(path.join(dir, "manifest.txt"), manifest.join("\n") + "\n");
+    console.log(`xmas: ${manifest.length - 2} parts`);
+  }
+  // SPRITES=xmas: only the outfit, the coats stay as they are
+  if (process.env.SPRITES === "xmas") return app.quit();
+
   const skins = await call("skins()");
   const layers = await call("layers()");
-  const park = await call("pawPark()");
   for (const skin of skins) {
     const dir = path.join(OUT, skin);
     fs.mkdirSync(dir, { recursive: true });
     const manifest = [`scale ${SCALE}`, `origin ${VIEW.x} ${VIEW.y}`];
+    // a coat re-exported starts clean: no part left over from an older drawing
+    for (const f of fs.readdirSync(dir)) if (f.endsWith(".png")) fs.rmSync(path.join(dir, f));
     for (const layer of layers) {
       await call(`prepare(${JSON.stringify(skin)}, ${JSON.stringify(layer)})`);
       await new Promise((r) => setTimeout(r, 60));
@@ -58,15 +87,20 @@ async function main() {
       const box = opaqueBox(image.toBitmap(), size.width, size.height);
       if (!box) continue; // this coat has nothing in that part
       fs.writeFileSync(path.join(dir, `${layer}.png`), image.crop(box).toPNG());
-      // crops are placed in drawing units; the paw is stored relative to its centre
-      let ux = box.x / SCALE + VIEW.x, uy = box.y / SCALE + VIEW.y;
-      if (layer === "paw") { ux -= park.x; uy -= park.y; }
+      // crops are placed in drawing units
+      const ux = box.x / SCALE + VIEW.x, uy = box.y / SCALE + VIEW.y;
       manifest.push(`${layer} ${ux.toFixed(2)} ${uy.toFixed(2)}`);
     }
     fs.writeFileSync(path.join(dir, "manifest.txt"), manifest.join("\n") + "\n");
     console.log(`coat ${skin}: ${manifest.length - 2} parts`);
   }
 
+  await exportGlyphs(call);
+  app.quit();
+}
+
+/** Glyph atlases: keycap bubbles, the old menus, and the settings panel in every size and weight it uses, at 1x and 2x */
+async function exportGlyphs(call) {
   // bubble labels: 700 8px in the drawing, at SCALE; menus: 13px at 1x and 2x
   const bubbleChars = await call("bubbleChars()");
   const atlases = [
@@ -74,13 +108,19 @@ async function main() {
     ["glyphs-menu", "400 13px system-ui, sans-serif", MENU_CHARS, 20],
     ["glyphs-menu-2x", "400 26px system-ui, sans-serif", MENU_CHARS, 38],
   ];
+  // the panel: the same font stack as static/panel.css; named glyphs-panel-<weight>-<px>[-2x]
+  for (const [weight, px] of PANEL_FONTS) {
+    for (const scale of [1, 2]) {
+      const size = px * scale;
+      atlases.push([`glyphs-panel-${weight}-${px}${scale === 2 ? "-2x" : ""}`, `${weight} ${size}px ${PANEL_STACK}`, MENU_CHARS, Math.ceil(size * 1.45) + 4]);
+    }
+  }
   for (const [name, font, chars, cell] of atlases) {
     const { png, metrics } = await call(`glyphs(${JSON.stringify(font)}, ${JSON.stringify(chars)}, ${cell})`);
     fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png.split(",")[1], "base64"));
     fs.writeFileSync(path.join(OUT, `${name}.txt`), metrics);
   }
   console.log("glyph atlases written");
-  app.quit();
 }
 
 app.disableHardwareAcceleration();

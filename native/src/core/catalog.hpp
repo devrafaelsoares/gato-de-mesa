@@ -22,6 +22,10 @@ constexpr double ASPECT = VIEW_H / VIEW_W;
 struct DeskColor { const char* name; uint32_t value; };
 const std::vector<DeskColor>& deskColors();
 
+/** Christmas season: December 1st to January 6th (Dia de Reis). month is 1..12 */
+bool isChristmasSeason(int month, int day);
+Theme activeTheme(ThemeChoice choice, int month, int day);
+
 /** Legs follow the chest: white on tuxedo and bicolor coats */
 uint32_t pawColor(const Skin& skin);
 

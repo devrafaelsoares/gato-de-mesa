@@ -24,9 +24,16 @@
   "build": {
     "appId": "dev.soares.gatodemesa",
     "productName": "Gato de Mesa",
+    "npmRebuild": false,
     "files": [
       "dist/**",
       "static/**"
+    ],
+    "extraResources": [
+      {
+        "from": "extension",
+        "to": "extension"
+      }
     ],
     "linux": {
       "target": "AppImage",

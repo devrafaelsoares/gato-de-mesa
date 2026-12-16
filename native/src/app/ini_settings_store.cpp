@@ -3,7 +3,10 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
 #include <map>
+
+#include "../core/focus.hpp"
 #include <sstream>
 
 namespace gato {
@@ -30,6 +33,7 @@ Settings IniSettingsStore::load() {
   std::ifstream in(std::filesystem::u8path(file_));
   std::string line;
   std::optional<int> x, y;
+  std::optional<std::vector<std::string>> sites;
   while (std::getline(in, line)) {
     const auto eq = line.find('=');
     if (eq == std::string::npos) continue;
@@ -41,6 +45,23 @@ Settings IniSettingsStore::load() {
       else if (key == "mouseColor") s.mouseColor = std::stoul(value, nullptr, 16);
       else if (key == "privacy") s.privacy = value == "1";
       else if (key == "greenScreen") s.greenScreen = value == "1";
+      else if (key == "theme") s.theme = value == "christmas" ? ThemeChoice::Christmas : value == "none" ? ThemeChoice::Off : ThemeChoice::Auto;
+      else if (key == "pointerGrab") s.pointerGrab = value == "1";
+      else if (key == "blockedSites") {
+        sites = std::vector<std::string>{};
+        std::stringstream list(value);
+        std::string d;
+        // the file can be edited by hand: domains go into commands, so only clean ones are kept
+        while (std::getline(list, d, ','))
+          if (auto n = normalizeDomain(d); n && std::find(sites->begin(), sites->end(), *n) == sites->end() && sites->size() < MAX_BLOCKED)
+            sites->push_back(*n);
+      }
+      else if (key == "focusGuard") s.focusGuard = value == "1";
+      else if (key == "studyUntil") s.studyUntil = std::stod(value);
+      else if (key == "studyLength") s.studyLength = std::stod(value);
+      else if (key == "breakUntil") s.breakUntil = std::stod(value);
+      else if (key == "closedDay") s.closedDay = value.substr(0, 10);
+      else if (key == "closedCount") s.closedCount = std::max(0, std::stoi(value));
       else if (key == "x") x = std::stoi(value);
       else if (key == "y") y = std::stoi(value);
     } catch (...) {
@@ -48,6 +69,7 @@ Settings IniSettingsStore::load() {
     }
   }
   if (x && y) s.position = {{*x, *y}};
+  s.blockedSites = sites.value_or(defaultBlocked());
   return s;
 }
 
@@ -57,7 +79,15 @@ void IniSettingsStore::save(const Settings& s) {
   std::filesystem::create_directories(path.parent_path(), ec);
   std::ostringstream out;
   out << "skin=" << s.skinId << "\nsize=" << sizeName(s.size) << "\nkeyboardColor=" << hex(s.keyboardColor)
-      << "\nmouseColor=" << hex(s.mouseColor) << "\nprivacy=" << (s.privacy ? 1 : 0) << "\ngreenScreen=" << (s.greenScreen ? 1 : 0) << "\n";
+      << "\nmouseColor=" << hex(s.mouseColor) << "\nprivacy=" << (s.privacy ? 1 : 0) << "\ngreenScreen=" << (s.greenScreen ? 1 : 0)
+      << "\ntheme=" << (s.theme == ThemeChoice::Christmas ? "christmas" : s.theme == ThemeChoice::Off ? "none" : "auto")
+      << "\npointerGrab=" << (s.pointerGrab ? 1 : 0) << "\nfocusGuard=" << (s.focusGuard ? 1 : 0) << "\nblockedSites=";
+  for (size_t i = 0; i < s.blockedSites.size(); i++) out << (i ? "," : "") << s.blockedSites[i];
+  out << "\nclosedDay=" << s.closedDay << "\nclosedCount=" << s.closedCount << "\n";
+  out.precision(17);
+  if (s.studyUntil) out << "studyUntil=" << *s.studyUntil << "\n";
+  if (s.studyLength) out << "studyLength=" << *s.studyLength << "\n";
+  if (s.breakUntil) out << "breakUntil=" << *s.breakUntil << "\n";
   if (s.position) out << "x=" << s.position->first << "\ny=" << s.position->second << "\n";
   // write then rename: a crash mid-write never leaves a half file
   const auto tmp = path.string() + ".tmp";

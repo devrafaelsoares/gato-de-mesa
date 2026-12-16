@@ -1,0 +1,31 @@
+// Windows resources: the cat's icon (id 1, loaded by the window class), version details and the manifest.
+#include <winver.h>
+
+1 ICON "gato.ico"
+1 24 "gato-de-mesa.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604b0"
+    BEGIN
+      VALUE "CompanyName", "Gato de Mesa"
+      VALUE "FileDescription", "Gato de Mesa"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "InternalName", "gato-de-mesa"
+      VALUE "LegalCopyright", "Gato de Mesa"
+      VALUE "OriginalFilename", "gato-de-mesa.exe"
+      VALUE "ProductName", "Gato de Mesa"
+      VALUE "ProductVersion", "0.1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END

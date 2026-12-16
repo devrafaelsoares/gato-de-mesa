@@ -207,7 +207,8 @@ const TOUCHPAD_SVG = `
  */
 // The paw grows out of the wrist (its top tucks under the arm, no seam line); only the toes get a soft rim,
 // so a white paw still reads against a white chest
-const pawShape = (cls: string) => `<g class="${cls}"><path d="M-7.3 -5 C-7.6 2 -6 7 0 7.6 C6 7 7.6 2 7.3 -5 Z" fill="var(--paw)"/>` +
+/** A paw; the front ones get a domed top, so the sock meets the leg in a curve instead of a straight cut */
+const pawShape = (cls: string, dome = false) => `<g class="${cls}"><path d="M-7.3 -5 C-7.6 2 -6 7 0 7.6 C6 7 7.6 2 7.3 -5 ${dome ? "C6 -8.4 -6 -8.4 -7.3 -5 " : ""}Z" fill="var(--paw)"/>` +
   `<path d="M-7.2 1.2 C-6.6 6 -4 7.6 0 7.6 C4 7.6 6.6 6 7.2 1.2" fill="none" stroke="rgb(0 0 0 / .16)" stroke-width=".8" stroke-linecap="round"/>` +
   `<path d="M-2.5 7.2 L-2.2 4.4 M2.5 7.2 L2.2 4.4" stroke="var(--seam)" stroke-width="1.1" fill="none" stroke-linecap="round"/></g>`;
 
@@ -249,7 +250,7 @@ const arm = (paw: Paw) => `<g class="arm arm-${paw}" id="leg-${paw}">
     <linearGradient id="arm-shade-${paw}" class="shade" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--paw)" stop-opacity="0"/><stop offset="1" stop-color="var(--paw)"/></linearGradient></defs>
     <g clip-path="url(#arm-clip-${paw})"><rect x="-60" y="0" width="320" height="260" fill="var(--body)"/><rect x="-60" y="0" width="320" height="260" fill="url(#arm-shade-${paw})"/></g>
     <path class="limb-line"/>
-    ${pawShape("pad")}</g>`;
+    ${pawShape("pad", true)}</g>`;
 
 /** Where the fur turns into paw color, as a fraction of the leg: a crisp sock, or Siamese points darkening slowly */
 /** White sock length in units, counted back from the paw */
@@ -271,7 +272,8 @@ function foreleg(s: Point, p: Point, paw: Paw): { d: string; edge: string } {
     const x = u * u * s.x + 2 * u * t * c.x + t * t * p.x, y = u * u * s.y + 2 * u * t * c.y + t * t * p.y;
     const tx = 2 * u * (c.x - s.x) + 2 * t * (p.x - c.x), ty = 2 * u * (c.y - s.y) + 2 * t * (p.y - c.y);
     const len = Math.hypot(tx, ty) || 1;
-    const w = lerp(10, 7.2, t) + Math.sin(t * Math.PI) * 1.1; // forearm muscle
+    // forearm muscle; the wrist ends slimmer than the paw, so the paw always covers the leg's end
+    const w = lerp(10, 6.2, t) + Math.sin(t * Math.PI) * 1.1;
     return { a: { x: x - (ty / len) * w, y: y + (tx / len) * w }, b: { x: x + (ty / len) * w, y: y - (tx / len) * w } };
   };
   const pts = Array.from({ length: 9 }, (_, i) => at(i / 8));
@@ -281,7 +283,9 @@ function foreleg(s: Point, p: Point, paw: Paw): { d: string; edge: string } {
   // a rounded shoulder on top
   const cx = s.x, cy = s.y + 6, rx = 9.5, ry = 10;
   const shoulder = `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`;
-  return { d: `${limb} ${shoulder}`, edge: `M${side(0, "a").join(" L")} M${side(0, "b").join(" L")}` };
+  // and a round start: reaching far, the leg's square end would poke out past the shoulder as corners
+  const root = `M${s.x - 10} ${s.y} A10 10 0 1 0 ${s.x + 10} ${s.y} A10 10 0 1 0 ${s.x - 10} ${s.y} Z`;
+  return { d: `${limb} ${shoulder} ${root}`, edge: `M${side(0, "a").join(" L")} M${side(0, "b").join(" L")}` };
 }
 
 // Almond eyes: rounder below, the outer corner a little higher than the inner one
@@ -612,7 +616,7 @@ export class CatView {
     const nod = this.nod(pose.drowsy);
     const lid = pose.drowsy > 0 ? Math.min(0.95, 0.25 + pose.drowsy * 0.5 + nod * 0.3) : 0;
     this.vars({
-      lid: lid.toFixed(3), droop: pose.drowsy.toFixed(3),
+      "lid-drop": lid.toFixed(3), droop: pose.drowsy.toFixed(3),
       // pupils, head and the mouse all follow the pointer, each a little less
       px: `${(x * 3.2).toFixed(1)}px`, py: `${(y * 2.6).toFixed(1)}px`,
       fx: `${(2.5 + x * 5).toFixed(1)}px`, fy: `${(y * 2.5).toFixed(1)}px`,

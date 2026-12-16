@@ -39,193 +39,42 @@ void copyInto(XImage* img, const Image& frame) {
                 static_cast<size_t>(std::min(frame.w, img->width)) * 4);
 }
 
-// Menu look
-constexpr int ROW = 26, SEPARATOR = 9, PAD = 5, TEXT_LEFT = 30, MIN_WIDTH = 200;
-constexpr uint32_t MENU_BG = 0xfbfaf7, MENU_BORDER = 0xc9c2b6, MENU_HOVER = 0xebe3d5, MENU_TEXT = 0x1d1d1f, MENU_MUTED = 0x8b8780;
-
-bool actionable(const MenuItem& item) {
-  return item.kind != MenuItem::Kind::Separator && item.kind != MenuItem::Kind::Label;
-}
+/** Same as the cat's hold, plus a margin: the pointer is never kept longer than this, whatever happens */
+constexpr double MAX_GRAB_MS = 4200;
 
 }  // namespace
 
-// ---------------------------------------------------------------- menu
-
-X11Menu::X11Menu(Display* dpy, Visual* visual, Colormap cmap, const std::string& assetDir) : dpy_(dpy), visual_(visual), cmap_(cmap) {
-  font_.load(assetDir, "glyphs-menu");
-}
-
-X11Menu::~X11Menu() {
-  close();
-  if (gc_) XFreeGC(dpy_, gc_);
-}
-
-bool X11Menu::owns(Window w) const {
-  return std::any_of(levels_.begin(), levels_.end(), [&](const auto& l) { return l->win == w; });
-}
-
-void X11Menu::open(std::vector<MenuItem> items, int x, int y, double nowMs) {
-  close();
-  items_ = std::move(items);
-  openedAt_ = nowMs;
-  leftAt_ = -1;
-  openLevel(&items_, x, y);
-  // clicks anywhere else close the menu
-  XGrabPointer(dpy_, levels_.front()->win, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask | LeaveWindowMask,
-               GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
-  XGrabKeyboard(dpy_, levels_.front()->win, True, GrabModeAsync, GrabModeAsync, CurrentTime);
-  XFlush(dpy_);
-}
-
-void X11Menu::openLevel(std::vector<MenuItem>* items, int x, int y) {
-  auto level = std::make_unique<Level>();
-  level->items = items;
-  int width = MIN_WIDTH, top = PAD;
-  for (const auto& item : *items) {
-    level->rowY.push_back(top);
-    top += item.kind == MenuItem::Kind::Separator ? SEPARATOR : ROW;
-    width = std::max(width, static_cast<int>(font_.measure(item.label)) + TEXT_LEFT + 34);
-  }
-  level->w = width;
-  level->h = top + PAD;
-  // keep it on screen
-  const int sw = DisplayWidth(dpy_, DefaultScreen(dpy_)), sh = DisplayHeight(dpy_, DefaultScreen(dpy_));
-  level->x = std::clamp(x, 0, std::max(0, sw - level->w));
-  level->y = std::clamp(y, 0, std::max(0, sh - level->h));
-
-  XSetWindowAttributes a{};
-  a.colormap = cmap_;
-  a.border_pixel = 0;
-  a.background_pixel = 0;
-  a.override_redirect = True;
-  a.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask | LeaveWindowMask | KeyPressMask;
-  level->win = XCreateWindow(dpy_, DefaultRootWindow(dpy_), level->x, level->y, level->w, level->h, 0, 32, InputOutput, visual_,
-                             CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWEventMask, &a);
-  const Atom popup = atom(dpy_, "_NET_WM_WINDOW_TYPE_POPUP_MENU");
-  XChangeProperty(dpy_, level->win, atom(dpy_, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*>(&popup), 1);
-  if (!gc_) gc_ = XCreateGC(dpy_, level->win, 0, nullptr);
-  XMapRaised(dpy_, level->win);
-  draw(*level);
-  levels_.push_back(std::move(level));
-}
-
-void X11Menu::close() {
-  if (levels_.empty()) return;
-  XUngrabPointer(dpy_, CurrentTime);
-  XUngrabKeyboard(dpy_, CurrentTime);
-  for (auto& l : levels_) XDestroyWindow(dpy_, l->win);
-  levels_.clear();
-  XFlush(dpy_);
-}
-
-void X11Menu::draw(Level& level) {
-  Image& img = level.img;
-  img.resize(level.w, level.h);
-  fill(img, Path().roundRect(0, 0, level.w, level.h, 7), premul(MENU_BORDER));
-  fill(img, Path().roundRect(1, 1, level.w - 2, level.h - 2, 6), premul(MENU_BG));
-  for (size_t i = 0; i < level.items->size(); i++) {
-    const MenuItem& item = (*level.items)[i];
-    const int y = level.rowY[i];
-    if (item.kind == MenuItem::Kind::Separator) {
-      fill(img, Path().rect(8, y + SEPARATOR / 2.0 - 0.5, level.w - 16, 1), premul(MENU_BORDER));
-      continue;
-    }
-    if (static_cast<int>(i) == level.hover && actionable(item)) fill(img, Path().roundRect(4, y, level.w - 8, ROW, 5), premul(MENU_HOVER));
-    const uint32_t color = premul(item.kind == MenuItem::Kind::Label ? MENU_MUTED : MENU_TEXT);
-    if (item.checked) font_.draw(img, "✓", 11, y + 18, color);
-    font_.draw(img, item.label, TEXT_LEFT, y + 18, color);
-    if (item.kind == MenuItem::Kind::Submenu) font_.draw(img, "▸", level.w - 20, y + 18, color);
-  }
-  XImage* xi = plainImage(dpy_, visual_, level.w, level.h);
-  copyInto(xi, img);
-  XPutImage(dpy_, level.win, gc_, xi, 0, 0, 0, 0, level.w, level.h);
-  XDestroyImage(xi);
-  XFlush(dpy_);
-}
-
-int X11Menu::levelAt(int rx, int ry) const {
-  for (int i = static_cast<int>(levels_.size()) - 1; i >= 0; i--) {
-    const Level& l = *levels_[i];
-    if (rx >= l.x && rx < l.x + l.w && ry >= l.y && ry < l.y + l.h) return i;
-  }
-  return -1;
-}
-
-int X11Menu::rowAt(const Level& level, int ry) const {
-  const int y = ry - level.y;
-  for (size_t i = 0; i < level.items->size(); i++) {
-    const int h = (*level.items)[i].kind == MenuItem::Kind::Separator ? SEPARATOR : ROW;
-    if (y >= level.rowY[i] && y < level.rowY[i] + h) return static_cast<int>(i);
-  }
-  return -1;
-}
-
-void X11Menu::activate(Level& level, int row) {
-  if (row < 0) return;
-  const MenuItem& item = (*level.items)[row];
-  if (!actionable(item) || item.kind == MenuItem::Kind::Submenu) return;
-  const auto run = item.run;  // the menu is gone before it runs
-  close();
-  if (run) run();
-}
-
-void X11Menu::handle(const XEvent& e, double nowMs) {
-  if (levels_.empty()) return;
-  switch (e.type) {
-    case Expose:
-      for (auto& l : levels_)
-        if (l->win == e.xexpose.window) draw(*l);
-      return;
-    case KeyPress:
-      if (XLookupKeysym(const_cast<XKeyEvent*>(&e.xkey), 0) == XK_Escape) close();
-      return;
-    case EnterNotify: leftAt_ = -1; return;
-    case LeaveNotify: leftAt_ = nowMs; return;
-    case MotionNotify: {
-      const int li = levelAt(e.xmotion.x_root, e.xmotion.y_root);
-      if (li < 0) return;
-      leftAt_ = -1;
-      Level& level = *levels_[li];
-      const int row = rowAt(level, e.xmotion.y_root);
-      if (row == level.hover) return;
-      level.hover = row;
-      // a deeper popup follows the hovered row
-      while (static_cast<int>(levels_.size()) > li + 1) {
-        XDestroyWindow(dpy_, levels_.back()->win);
-        levels_.pop_back();
-      }
-      draw(level);
-      if (row >= 0 && (*level.items)[row].kind == MenuItem::Kind::Submenu) {
-        const int sw = DisplayWidth(dpy_, DefaultScreen(dpy_));
-        int x = level.x + level.w - 4;
-        auto* children = &(*level.items)[row].children;
-        // no room on the right: open to the left
-        if (x + MIN_WIDTH > sw) x = level.x - MIN_WIDTH - 40;
-        openLevel(children, x, level.y + level.rowY[row] - PAD);
-      }
-      return;
-    }
-    case ButtonPress: {
-      const int li = levelAt(e.xbutton.x_root, e.xbutton.y_root);
-      if (li < 0) return close();
-      activate(*levels_[li], rowAt(*levels_[li], e.xbutton.y_root));
-      return;
-    }
-    case ButtonRelease: {
-      // press on the cat, drag onto an item, release: that picks it too
-      if (nowMs - openedAt_ < 350) return;
-      const int li = levelAt(e.xbutton.x_root, e.xbutton.y_root);
-      if (li >= 0) activate(*levels_[li], rowAt(*levels_[li], e.xbutton.y_root));
-      return;
-    }
-  }
-}
-
-void X11Menu::tick(double nowMs) {
-  if (!levels_.empty() && leftAt_ >= 0 && nowMs - leftAt_ > 3000) close();
-}
-
 // ---------------------------------------------------------------- window
+
+/** The cat's face as the window icon (task switcher, panels), at 64 and 32 px: _NET_WM_ICON wants plain ARGB in longs */
+static void setIcon(Display* dpy, Window win, const std::string& png) {
+  const Image full = loadPng(png);
+  if (full.w <= 0 || full.h <= 0) return;
+  std::vector<unsigned long> data;
+  for (int size : {64, 32}) {
+    data.push_back(static_cast<unsigned long>(size));
+    data.push_back(static_cast<unsigned long>(size));
+    for (int y = 0; y < size; y++)
+      for (int x = 0; x < size; x++) {
+        // a box average over the source pixels this one covers
+        const int x0 = x * full.w / size, x1 = std::max(x0 + 1, (x + 1) * full.w / size);
+        const int y0 = y * full.h / size, y1 = std::max(y0 + 1, (y + 1) * full.h / size);
+        double a = 0, r = 0, g = 0, b = 0;
+        for (int sy = y0; sy < y1; sy++)
+          for (int sx = x0; sx < x1; sx++) {
+            const uint32_t p = full.px[static_cast<size_t>(sy) * full.w + sx];
+            a += p >> 24, r += (p >> 16) & 255, g += (p >> 8) & 255, b += p & 255;
+          }
+        const double n = (x1 - x0) * (y1 - y0);
+        a /= n, r /= n, g /= n, b /= n;
+        // the frame is premultiplied; the icon is not
+        const auto un = [&](double c) { return static_cast<unsigned long>(a > 0 ? std::min(255.0, c * 255 / a) : 0); };
+        data.push_back((static_cast<unsigned long>(a) << 24) | (un(r) << 16) | (un(g) << 8) | un(b));
+      }
+  }
+  XChangeProperty(dpy, win, XInternAtom(dpy, "_NET_WM_ICON", False), XA_CARDINAL, 32, PropModeReplace,
+                  reinterpret_cast<const unsigned char*>(data.data()), static_cast<int>(data.size()));
+}
 
 X11Window::X11Window(const std::string& assetDir) {
   dpy_ = XOpenDisplay(nullptr);
@@ -247,6 +96,7 @@ X11Window::X11Window(const std::string& assetDir) {
   XStoreName(dpy_, win_, "Gato de Mesa");
   XClassHint cls{const_cast<char*>("gato-de-mesa"), const_cast<char*>("Gato de Mesa")};
   XSetClassHint(dpy_, win_, &cls);
+  setIcon(dpy_, win_, assetDir + "/web/gato.png");
   // no title bar or border
   const long motif[5] = {2, 0, 0, 0, 0};
   XChangeProperty(dpy_, win_, atom(dpy_, "_MOTIF_WM_HINTS"), atom(dpy_, "_MOTIF_WM_HINTS"), 32, PropModeReplace,
@@ -262,11 +112,12 @@ X11Window::X11Window(const std::string& assetDir) {
   int major, minor;
   Bool pixmaps;
   useShm_ = XShmQueryVersion(dpy_, &major, &minor, &pixmaps);
-  menu_ = std::make_unique<X11Menu>(dpy_, visual_, cmap_, assetDir);
 }
 
 X11Window::~X11Window() {
-  menu_.reset();
+  if (dpy_) holdPointer(false);
+  if (dpy_ && blankCursor_) XFreeCursor(dpy_, blankCursor_);
+  if (dpy_) hidePanel();
   destroyImage();
   if (dpy_) {
     if (gc_) XFreeGC(dpy_, gc_);
@@ -384,8 +235,69 @@ void X11Window::present(const Image& frame) {
   put();
 }
 
-void X11Window::popupMenu(std::vector<MenuItem> items, int screenX, int screenY) {
-  menu_->open(std::move(items), screenX, screenY, monotonicMs());
+// ---------------------------------------------------------------- settings panel
+
+void X11Window::showPanel(const Image& frame, int x, int y) {
+  if (!panel_) {
+    XSetWindowAttributes a{};
+    a.colormap = cmap_;
+    a.border_pixel = 0;
+    a.background_pixel = 0;
+    a.override_redirect = True;
+    a.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask | LeaveWindowMask | KeyPressMask;
+    panel_ = XCreateWindow(dpy_, root_, x, y, frame.w, frame.h, 0, 32, InputOutput, visual_,
+                           CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWEventMask, &a);
+    const Atom type = atom(dpy_, "_NET_WM_WINDOW_TYPE_POPUP_MENU");
+    XChangeProperty(dpy_, panel_, atom(dpy_, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*>(&type), 1);
+    XStoreName(dpy_, panel_, "Gato de Mesa");
+    XMapRaised(dpy_, panel_);
+    panelW_ = frame.w, panelH_ = frame.h, panelX_ = x, panelY_ = y;
+    panelLeftAt_ = -1;
+    panelPressed_ = false;
+    // like a menu: a click anywhere else closes it, and the site box gets the keys
+    XSync(dpy_, False);
+    panelGrabbed_ = XGrabPointer(dpy_, panel_, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask | LeaveWindowMask,
+                                 GrabModeAsync, GrabModeAsync, 0L, 0L, CurrentTime) == GrabSuccess;
+    XGrabKeyboard(dpy_, panel_, True, GrabModeAsync, GrabModeAsync, CurrentTime);
+  } else if (frame.w != panelW_ || frame.h != panelH_ || x != panelX_ || y != panelY_) {
+    panelW_ = frame.w, panelH_ = frame.h, panelX_ = x, panelY_ = y;
+    XMoveResizeWindow(dpy_, panel_, x, y, frame.w, frame.h);
+  }
+  if (!panelImage_ || panelImage_->width != frame.w || panelImage_->height != frame.h) {
+    if (panelImage_) XDestroyImage(panelImage_);
+    panelImage_ = plainImage(dpy_, visual_, frame.w, frame.h);
+  }
+  copyInto(panelImage_, frame);
+  XPutImage(dpy_, panel_, gc_, panelImage_, 0, 0, 0, 0, frame.w, frame.h);
+  XFlush(dpy_);
+}
+
+void X11Window::hidePanel() {
+  if (!panel_) return;
+  XUngrabPointer(dpy_, CurrentTime);
+  XUngrabKeyboard(dpy_, CurrentTime);
+  XDestroyWindow(dpy_, panel_);
+  panel_ = 0;
+  if (panelImage_) XDestroyImage(panelImage_);
+  panelImage_ = nullptr;
+  XFlush(dpy_);
+}
+
+double X11Window::uiScale() {
+  // KDE and GNOME publish their scale to X11 apps as Xft.dpi (96 per 1x)
+  double scale = 1;
+  if (const char* rms = XResourceManagerString(dpy_)) {
+    const std::string db(rms);
+    const auto at = db.find("Xft.dpi:");
+    if (at != std::string::npos) scale = std::atof(db.c_str() + at + 8) / 96;
+  }
+  if (const char* env = std::getenv("GATO_SCALE")) scale = std::atof(env);
+  return std::clamp(std::round(scale * 4) / 4, 1.0, 3.0);
+}
+
+void X11Window::tick(CatApp& app, double nowMs) {
+  if (panel_ && !app.panelOpen()) hidePanel();
+  if (panel_ && !panelGrabbed_ && panelLeftAt_ >= 0 && nowMs - panelLeftAt_ > 3000 && !app.panelWantsKeyboard()) app.closePanel();
 }
 
 std::optional<Point> X11Window::cursor() {
@@ -396,14 +308,118 @@ std::optional<Point> X11Window::cursor() {
   return Point{static_cast<double>(rx), static_cast<double>(ry)};
 }
 
+void X11Window::holdPointer(bool hold) {
+  if (!hold) {
+    if (!grabLayer_) return;
+    XUngrabPointer(dpy_, CurrentTime);
+    XDestroyWindow(dpy_, grabLayer_);
+    grabLayer_ = 0;
+    XFlush(dpy_);
+    return;
+  }
+  if (grabLayer_ || panel_) return;
+  if (!blankCursor_) {
+    static const char empty[1] = {0};
+    const Pixmap bits = XCreateBitmapFromData(dpy_, root_, empty, 1, 1);
+    XColor black{};
+    blankCursor_ = XCreatePixmapCursor(dpy_, bits, bits, &black, &black, 0, 0);
+    XFreePixmap(dpy_, bits);
+  }
+  // a clear layer over every screen: almost transparent, since fully clear windows let clicks fall through on some systems
+  XSetWindowAttributes a{};
+  a.colormap = cmap_;
+  a.border_pixel = 0;
+  a.background_pixel = 0x01000000;
+  a.override_redirect = True;
+  a.cursor = blankCursor_;
+  a.event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask;
+  const Rect d = desktop();
+  grabLayer_ = XCreateWindow(dpy_, root_, 0, 0, static_cast<unsigned>(d.width), static_cast<unsigned>(d.height), 0, 32, InputOutput, visual_,
+                             CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWCursor | CWEventMask, &a);
+  XMapRaised(dpy_, grabLayer_);
+  // where X11 allows it, also hold the pointer itself; never the keyboard: any key press lets go
+  XGrabPointer(dpy_, grabLayer_, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, 0L,
+               blankCursor_, CurrentTime);
+  grabbedAt_ = monotonicMs();
+  XFlush(dpy_);
+}
+
+bool X11Window::handlePanel(CatApp& app, const XEvent& e, double nowMs) {
+  const bool mine = e.xany.window == panel_;
+  const bool inside = [&] {
+    if (e.type == ButtonPress || e.type == ButtonRelease) return mine && e.xbutton.x >= 0 && e.xbutton.y >= 0 && e.xbutton.x < panelW_ && e.xbutton.y < panelH_;
+    return mine;
+  }();
+  switch (e.type) {
+    case Expose:
+      if (!mine) return false;
+      if (panelImage_) XPutImage(dpy_, panel_, gc_, panelImage_, 0, 0, 0, 0, panelW_, panelH_);
+      return true;
+    case KeyPress: {
+      char buf[16] = {};
+      KeySym ks = 0;
+      const int n = XLookupString(const_cast<XKeyEvent*>(&e.xkey), buf, sizeof buf - 1, &ks, nullptr);
+      std::optional<PanelKey> key;
+      switch (ks) {
+        case XK_Escape: key = PanelKey::Escape; break;
+        case XK_Return: case XK_KP_Enter: key = PanelKey::Enter; break;
+        case XK_BackSpace: key = PanelKey::Backspace; break;
+        case XK_Delete: case XK_KP_Delete: key = PanelKey::Delete; break;
+        case XK_Left: case XK_KP_Left: key = PanelKey::Left; break;
+        case XK_Right: case XK_KP_Right: key = PanelKey::Right; break;
+        case XK_Home: case XK_KP_Home: key = PanelKey::Home; break;
+        case XK_End: case XK_KP_End: key = PanelKey::End; break;
+        case XK_Tab: key = PanelKey::Tab; break;
+      }
+      if (key) app.panelKey(*key, nowMs);
+      else if (n > 0 && !(e.xkey.state & ControlMask)) app.panelText(std::string(buf, n), nowMs);
+      return true;
+    }
+    case EnterNotify:
+      if (mine) panelLeftAt_ = -1;
+      return mine;
+    case LeaveNotify:
+      if (!mine) return false;
+      panelLeftAt_ = nowMs;
+      if (!panelPressed_) app.panelPointerLeave();
+      return true;
+    case MotionNotify:
+      if (!mine) return false;
+      app.panelPointerMove(e.xmotion.x, e.xmotion.y);
+      return true;
+    case ButtonPress:
+      if (e.xbutton.button == 4 || e.xbutton.button == 5) {
+        if (inside) app.panelWheel(e.xbutton.button == 4 ? -1 : 1);
+        return mine;
+      }
+      if (inside) {
+        if (e.xbutton.button == 1) {
+          panelPressed_ = true;
+          app.panelPointerDown(e.xbutton.x, e.xbutton.y, nowMs);
+        }
+        return true;
+      }
+      // a click anywhere else closes it, like a menu; a right click on the cat only closes it
+      app.closePanel();
+      return e.xany.window != win_ || e.xbutton.button == 3;
+    case ButtonRelease:
+      if (!mine) return false;
+      if (e.xbutton.button == 1 && panelPressed_) {
+        panelPressed_ = false;
+        app.panelPointerUp(e.xbutton.x, e.xbutton.y, nowMs);
+      }
+      return true;
+  }
+  return false;
+}
+
 void X11Window::processEvents(CatApp& app, double nowMs) {
+  // it always lets go on its own
+  if (grabLayer_ && nowMs - grabbedAt_ > MAX_GRAB_MS) holdPointer(false);
   while (XPending(dpy_)) {
     XEvent e;
     XNextEvent(dpy_, &e);
-    if (menu_->isOpen() && (menu_->owns(e.xany.window) || e.type == ButtonPress || e.type == MotionNotify || e.type == KeyPress)) {
-      menu_->handle(e, nowMs);
-      continue;
-    }
+    if (panel_ && handlePanel(app, e, nowMs)) continue;
     if (e.xany.window != win_) continue;
     auto button = [](unsigned b) { return b == 1 ? MouseButton::Left : b == 3 ? MouseButton::Right : MouseButton::Middle; };
     switch (e.type) {

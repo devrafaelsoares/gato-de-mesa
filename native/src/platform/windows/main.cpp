@@ -19,6 +19,7 @@
 
 #include "../../app/cat_app.hpp"
 #include "../../app/ini_settings_store.hpp"
+#include "../../app/system.hpp"
 
 using namespace gato;
 
@@ -131,8 +132,11 @@ class Win32Window : public CatWindow {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_HAND);
     wc.lpszClassName = L"GatoDeMesa";
-    wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
+    // the cat's face from the .rc: big for Alt+Tab, small for the title and the tray
+    wc.hIcon = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR));
+    wc.hIconSm = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
     RegisterClassExW(&wc);
+    registerPanel(inst);
     hwnd_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"GatoDeMesa", L"Gato de Mesa", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                             inst, this);
     return hwnd_ != nullptr;
@@ -193,14 +197,74 @@ class Win32Window : public CatWindow {
     ReleaseDC(nullptr, screen);
   }
 
-  void popupMenu(std::vector<MenuItem> items, int screenX, int screenY) override {
-    std::vector<std::function<void()>> actions;
-    HMENU menu = build(items, actions);
-    SetForegroundWindow(hwnd_);
-    const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, screenX, screenY, 0, hwnd_, nullptr);
-    PostMessageW(hwnd_, WM_NULL, 0, 0);
-    DestroyMenu(menu);
-    if (chosen > 0 && chosen <= static_cast<int>(actions.size()) && actions[chosen - 1]) actions[chosen - 1]();
+  // ------------------------------------------------ settings panel: a second layered window beside the cat
+
+  void showPanel(const Image& frame, int x, int y) override {
+    if (!panel_) {
+      panel_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"GatoDeMesaPanel", L"Gato de Mesa", WS_POPUP, x, y, frame.w, frame.h,
+                               nullptr, nullptr, GetModuleHandleW(nullptr), this);
+      if (!panel_) return;
+      ShowWindow(panel_, SW_SHOW);
+      // it takes the focus, so the site box gets the keys and a click elsewhere closes it, like a menu
+      SetForegroundWindow(panel_);
+      panelShownAt_ = monotonicMs();
+      panelTracking_ = false;
+    }
+    if (panelW_ != frame.w || panelH_ != frame.h) {
+      if (panelDib_) DeleteObject(panelDib_);
+      if (!panelDC_) panelDC_ = CreateCompatibleDC(nullptr);
+      BITMAPINFO bi{};
+      bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+      bi.bmiHeader.biWidth = frame.w;
+      bi.bmiHeader.biHeight = -frame.h;
+      bi.bmiHeader.biPlanes = 1;
+      bi.bmiHeader.biBitCount = 32;
+      bi.bmiHeader.biCompression = BI_RGB;
+      panelDib_ = CreateDIBSection(panelDC_, &bi, DIB_RGB_COLORS, &panelBits_, nullptr, 0);
+      SelectObject(panelDC_, panelDib_);
+      panelW_ = frame.w;
+      panelH_ = frame.h;
+    }
+    if (!panelBits_) return;
+    std::memcpy(panelBits_, frame.px.data(), frame.px.size() * 4);
+    POINT src{0, 0}, dst{x, y};
+    SIZE size{frame.w, frame.h};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    HDC screen = GetDC(nullptr);
+    UpdateLayeredWindow(panel_, screen, &dst, &size, panelDC_, &src, 0, &blend, ULW_ALPHA);
+    ReleaseDC(nullptr, screen);
+  }
+
+  void hidePanel() override {
+    if (!panel_) return;
+    HWND w = panel_;
+    panel_ = nullptr;
+    DestroyWindow(w);
+    if (panelDib_) DeleteObject(panelDib_);
+    panelDib_ = nullptr;
+    panelBits_ = nullptr;
+    panelW_ = panelH_ = 0;
+  }
+
+  double uiScale() override {
+    using GetDpi = UINT(WINAPI*)(HWND);
+    UINT dpi = 0;
+    if (auto get = reinterpret_cast<GetDpi>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"))) dpi = get(hwnd_);
+    if (!dpi) {
+      HDC dc = GetDC(nullptr);
+      dpi = static_cast<UINT>(GetDeviceCaps(dc, LOGPIXELSX));
+      ReleaseDC(nullptr, dc);
+    }
+    return std::clamp(dpi / 96.0, 1.0, 3.0);
+  }
+
+  static void registerPanel(HINSTANCE inst) {
+    WNDCLASSEXW wc{sizeof wc};
+    wc.lpfnWndProc = panelProc;
+    wc.hInstance = inst;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = L"GatoDeMesaPanel";
+    RegisterClassExW(&wc);
   }
 
   std::optional<Point> cursor() override {
@@ -212,24 +276,6 @@ class Win32Window : public CatWindow {
   void quit() override { running_ = false; }
 
  private:
-  static HMENU build(const std::vector<MenuItem>& items, std::vector<std::function<void()>>& actions) {
-    HMENU menu = CreatePopupMenu();
-    for (const auto& item : items) {
-      const std::wstring label = widen(item.label);
-      switch (item.kind) {
-        case MenuItem::Kind::Separator: AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); break;
-        case MenuItem::Kind::Label: AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, label.c_str()); break;
-        case MenuItem::Kind::Submenu:
-          AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(build(item.children, actions)), label.c_str());
-          break;
-        default:
-          actions.push_back(item.run);
-          AppendMenuW(menu, MF_STRING | (item.checked ? MF_CHECKED : 0), actions.size(), label.c_str());
-      }
-    }
-    return menu;
-  }
-
   static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_NCCREATE) SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
     auto* self = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -237,6 +283,8 @@ class Win32Window : public CatWindow {
     const double x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp), now = monotonicMs();
     switch (msg) {
       case WM_LBUTTONDOWN:
+        // a click on the cat closes the panel, like a click anywhere else
+        self->app_->closePanel();
         SetCapture(hwnd);
         self->app_->pointerDown(MouseButton::Left, x, y, self->x_ + x, self->y_ + y, now);
         return 0;
@@ -253,6 +301,72 @@ class Win32Window : public CatWindow {
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
   }
+
+  static LRESULT CALLBACK panelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_NCCREATE) SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
+    auto* self = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (!self || !self->app_ || hwnd != self->panel_) return DefWindowProcW(hwnd, msg, wp, lp);
+    CatApp& app = *self->app_;
+    const double x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp), now = monotonicMs();
+    switch (msg) {
+      case WM_MOUSEMOVE:
+        if (!self->panelTracking_) {
+          TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0};
+          self->panelTracking_ = TrackMouseEvent(&t);
+        }
+        app.panelPointerMove(x, y);
+        return 0;
+      case WM_MOUSELEAVE:
+        self->panelTracking_ = false;
+        app.panelPointerLeave();
+        return 0;
+      case WM_LBUTTONDOWN:
+        SetCapture(hwnd);
+        app.panelPointerDown(x, y, now);
+        return 0;
+      case WM_LBUTTONUP:
+        ReleaseCapture();
+        app.panelPointerUp(x, y, now);
+        return 0;
+      case WM_MOUSEWHEEL: app.panelWheel(GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1); return 0;
+      case WM_KEYDOWN: {
+        std::optional<PanelKey> key;
+        switch (wp) {
+          case VK_ESCAPE: key = PanelKey::Escape; break;
+          case VK_RETURN: key = PanelKey::Enter; break;
+          case VK_BACK: key = PanelKey::Backspace; break;
+          case VK_DELETE: key = PanelKey::Delete; break;
+          case VK_LEFT: key = PanelKey::Left; break;
+          case VK_RIGHT: key = PanelKey::Right; break;
+          case VK_HOME: key = PanelKey::Home; break;
+          case VK_END: key = PanelKey::End; break;
+          case VK_TAB: key = PanelKey::Tab; break;
+        }
+        if (key) app.panelKey(*key, now);
+        return 0;
+      }
+      case WM_CHAR:
+        if (wp >= 32 && wp != 127) {
+          const wchar_t ch[2] = {static_cast<wchar_t>(wp), 0};
+          app.panelText(narrow(ch), now);
+        }
+        return 0;
+      case WM_ACTIVATE:
+        // like a menu: clicking anywhere else closes it (a blur right as it appears is ignored)
+        if (LOWORD(wp) == WA_INACTIVE && now - self->panelShownAt_ > 400) app.closePanel();
+        return 0;
+      case WM_CLOSE: app.closePanel(); return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+  }
+
+  HWND panel_ = nullptr;
+  HDC panelDC_ = nullptr;
+  HBITMAP panelDib_ = nullptr;
+  void* panelBits_ = nullptr;
+  int panelW_ = 0, panelH_ = 0;
+  double panelShownAt_ = 0;
+  bool panelTracking_ = false;
 
   HWND hwnd_ = nullptr;
   HDC memDC_ = nullptr;
@@ -287,10 +401,15 @@ void beDpiAware() {
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
+  // --instalar: the browser extension's installer page; served by the cat, so a running one is used
+  const bool installer = cmdLine && wcsstr(cmdLine, L"--instalar") != nullptr;
   // one cat at a time: a second launch just quits
   CreateMutexW(nullptr, TRUE, L"GatoDeMesa.SingleInstance");
-  if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (installer) openWithSystem("http://127.0.0.1:" + std::to_string(FOCUS_BRIDGE_PORT) + "/instalar");
+    return 0;
+  }
   beDpiAware();
 
   Win32Window window;
@@ -300,6 +419,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
   CatApp app(exeDir() + "/assets", store, input, window);
   window.attach(&app);
   app.start(monotonicMs());
+  if (installer) app.openInstaller();
 
   // a precise timer, so 60 fps frames are not rounded to the 15.6 ms system tick
   HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);

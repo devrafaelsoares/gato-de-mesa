@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Gato de Mesa
+Comment=Um gatinho que vive na sua área de trabalho e digita junto com você
+Exec=@BIN@
+Icon=gato-de-mesa
+Terminal=false
+Categories=Utility;
+StartupWMClass=gato-de-mesa
+Actions=instalar;
+
+[Desktop Action instalar]
+Name=Instalar a extensão do navegador
+Exec=@BIN@ --instalar

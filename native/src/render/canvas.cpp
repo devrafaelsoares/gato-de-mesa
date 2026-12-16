@@ -109,6 +109,17 @@ Path& Path::quadTo(double cx, double cy, double x, double y) {
   return *this;
 }
 
+Path& Path::cubicTo(double c1x, double c1y, double c2x, double c2y, double x, double y) {
+  const Pt p0 = contours_.back().back();
+  constexpr int STEPS = 14;
+  for (int i = 1; i <= STEPS; i++) {
+    const double t = static_cast<double>(i) / STEPS, u = 1 - t;
+    lineTo(u * u * u * p0.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x,
+           u * u * u * p0.y + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y);
+  }
+  return *this;
+}
+
 Path& Path::close() { return *this; }  // contours are always closed when filled
 
 Path& Path::ellipse(double cx, double cy, double rx, double ry, bool hole) {

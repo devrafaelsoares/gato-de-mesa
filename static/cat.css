@@ -46,7 +46,7 @@ svg[data-petting="true"] .ear-right { transform: rotate(7deg) translateY(1px); }
 svg[data-eyes="closed"] .eye-open, svg[data-eyes="happy"] .eye-open { transform: scaleY(.05); opacity: 0; }
 svg[data-eyes="closed"] .eye-line, svg[data-eyes="happy"] .eye-happy { opacity: 1; }
 /* Drowsy: the lids come down over the eyes (the eye keeps its shape), ears sag a little */
-.eyelid { transform: translateY(calc(var(--lid, 0) * 13px)); }
+.eyelid { transform: translateY(calc(var(--lid-drop, 0) * 13px)); }
 svg[data-drowsy="true"] .head { transition-duration: .12s; }
 svg[data-drowsy="true"] .ear-left { transform: rotate(calc(var(--droop, 0) * -9deg)) translateY(calc(var(--droop, 0) * 1px)); }
 svg[data-drowsy="true"] .ear-right { transform: rotate(calc(var(--droop, 0) * 9deg)) translateY(calc(var(--droop, 0) * 1px)); }
