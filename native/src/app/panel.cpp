@@ -616,7 +616,34 @@ void SettingsPanel::render(Image& out, double nowMs) {
   for (int i = 4; i >= 1; i--)
     fill(out, Path().roundRect(BODY - i * 1.2, BODY + 3 - i * 0.6, PANEL_W + i * 2.4, panelH + i * 1.5, RADIUS + i).transformed(Mat::scale(scale_)),
          P(0x4d382b, 0.06));
-  fill(out, Path().roundRect(BODY, BODY, PANEL_W, panelH, RADIUS).transformed(Mat::scale(scale_)), P(MAT));
+  // the mat is gingham paper with a warm glow in two corners, as in static/panel.css (.panel background)
+  {
+    const double sc = scale_, right = BODY + PANEL_W, bottom = BODY + panelH;
+    const Shader paper = [sc, right, bottom](double px, double py) {
+      const double x = px / sc, y = py / sc;
+      auto ch = [](uint32_t c, int s) { return static_cast<double>((c >> s) & 0xff); };
+      double r = ch(MAT, 16), g = ch(MAT, 8), b = ch(MAT, 0);
+      auto over = [&](uint32_t c, double a) {
+        r += (ch(c, 16) - r) * a;
+        g += (ch(c, 8) - g) * a;
+        b += (ch(c, 0) - b) * a;
+      };
+      // 24px tiles: the top half and the left half of each tile, a tan check where they cross
+      const double tx = std::fmod(x - BODY, 24), ty = std::fmod(y - BODY, 24);
+      if (ty < 12) over(0xdccab3, 0.18);
+      if (tx < 12) over(0xdccab3, 0.18);
+      // radial-gradient(<w> <h> at corner, color 0%, transparent 70%)
+      auto glow = [&](double cx, double cy, double rw, double rh, uint32_t c) {
+        const double d = std::hypot((x - cx) / rw, (y - cy) / rh);
+        if (d < 0.7) over(c, 0.14 * (1 - d / 0.7));
+      };
+      glow(BODY, bottom, 220, 140, 0xf49386);
+      glow(right, BODY, 240, 140, 0xf59b42);
+      const auto u8 = [](double v) { return static_cast<uint32_t>(std::clamp(std::lround(v), 0L, 255L)); };
+      return 0xff000000u | u8(r) << 16 | u8(g) << 8 | u8(b);
+    };
+    fill(out, Path().roundRect(BODY, BODY, PANEL_W, panelH, RADIUS).transformed(Mat::scale(scale_)), P(MAT), nullptr, &paper);
+  }
 
   // the pane first, scrolled and clipped; header and footer are drawn over its edges
   c.inPane = true;

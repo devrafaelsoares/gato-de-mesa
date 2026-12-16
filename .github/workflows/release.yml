@@ -1,42 +1,68 @@
-# Builds the downloads for every system and publishes them as a GitHub release.
-# Push a tag (git tag v0.1.0 && git push origin v0.1.0) to publish; "Run workflow" only builds.
+# Builds the downloads for every system and publishes them on a GitHub release.
+# A tag (git tag v0.2.0 && git push origin v0.2.0) builds and publishes everything.
+# "Run workflow" with a tag (e.g. v0.1.0) rebuilds and replaces that release's files.
+# Each system uploads its own file as soon as it is ready: a slow one never holds the others back.
 # The download page (GitHub Pages, /instalar/) links to releases/latest/download/<name>,
 # so the file names below must stay the same from one version to the next.
 name: release
 on:
-  workflow_dispatch:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to publish to (e.g. v0.1.0); empty only builds"
+        required: false
+        default: ""
 permissions:
   contents: write
+concurrency: { group: "release-${{ inputs.tag || github.ref }}", cancel-in-progress: true }
+env:
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+  GH_TOKEN: ${{ github.token }}
+  # puts the files given on the release named by $TAG, creating it if it is not there yet
+  # (the jobs run this at the same time: whoever comes second finds the release made)
+  PUBLISH: |
+    set -euo pipefail
+    for try in 1 2 3; do
+      gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+      gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gato de Mesa $TAG" --generate-notes && break || sleep $((try * 3))
+    done
+    gh release upload "$TAG" "$@" --repo "$GITHUB_REPOSITORY" --clobber
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG || github.ref }}" }
       - run: cmake -S native -B native/build -A x64
-      - run: cmake --build native/build --config Release
+      - run: cmake --build native/build --config Release --parallel
       - name: Inno Setup
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $version = "$env:TAG" -replace '^v', ''
           if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = "0.1.0" }
-          & $iscc /Q "/DAppVersion=$version" "/DBuildDir=..\..\build\Release" "/FGatoDeMesa-Setup" native/packaging/windows/gato-de-mesa.iss
+          & $iscc /Q "/DAppVersion=$version" "/FGatoDeMesa-Setup" native/packaging/windows/gato-de-mesa.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: native/packaging/windows/Output/GatoDeMesa-Setup.exe
+        with: { name: windows, path: native/packaging/windows/Output/GatoDeMesa-Setup.exe }
+      - name: Publish
+        if: env.TAG != ''
+        shell: bash
+        run: bash -c "$PUBLISH" publish native/packaging/windows/Output/GatoDeMesa-Setup.exe
 
   linux:
     # an older system, so the program runs on older distributions too (glibc)
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev
-      - run: make -C native -j4 build/gato-de-mesa
+        with: { ref: "${{ env.TAG || github.ref }}" }
+      - run: sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev
+      - run: make -C native -j"$(nproc)" build/gato-de-mesa
       - name: Package
         run: |
           d=gato-de-mesa
@@ -48,47 +74,47 @@ jobs:
           chmod +x $d/instalar.sh $d/gato-de-mesa
           tar czf gato-de-mesa-linux-x64.tar.gz $d
       - uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: gato-de-mesa-linux-x64.tar.gz
+        with: { name: linux, path: gato-de-mesa-linux-x64.tar.gz }
+      - name: Publish
+        if: env.TAG != ''
+        run: bash -c "$PUBLISH" publish gato-de-mesa-linux-x64.tar.gz
 
   macos:
-    # there is no native cat for macOS yet: the Electron version, for Apple Silicon and Intel
-    runs-on: macos-latest
+    # there is no native cat for macOS yet: the Electron version, for Apple Silicon and Intel.
+    # macos-14 (Apple Silicon): macos-latest sat in the queue for many minutes
+    runs-on: macos-14
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG || github.ref }}" }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-mac-${{ hashFiles('package-lock.json') }}
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: release/*.dmg
+        with: { name: macos, path: release/*.dmg }
+      - name: Publish
+        if: env.TAG != ''
+        run: bash -c "$PUBLISH" publish release/GatoDeMesa-macOS-arm64.dmg release/GatoDeMesa-macOS-x64.dmg
 
   extension:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: cd extension && zip -r ../gato-de-mesa-extensao.zip .
+        with: { ref: "${{ env.TAG || github.ref }}" }
+      - run: cd extension && zip -qr ../gato-de-mesa-extensao.zip .
       - uses: actions/upload-artifact@v4
-        with:
-          name: extension
-          path: gato-de-mesa-extensao.zip
-
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos, extension]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ls -la out
-          gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "Gato de Mesa ${{ github.ref_name }}" --generate-notes
+        with: { name: extension, path: gato-de-mesa-extensao.zip }
+      - name: Publish
+        if: env.TAG != ''
+        run: bash -c "$PUBLISH" publish gato-de-mesa-extensao.zip
