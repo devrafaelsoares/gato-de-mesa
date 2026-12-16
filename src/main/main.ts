@@ -435,7 +435,8 @@ function openEditor(): void {
 function createInputSource(): InputSource {
     if (process.platform === "darwin") {
         // macOS lets an app watch the keyboard only with Accessibility allowed: ask once, then wait
-        return new HookInput((p) => screen.screenToDipPoint(p), (ask) => systemPreferences.isTrustedAccessibilityClient(ask));
+        // macOS already reports the pointer in points, and has no screenToDipPoint (it would throw)
+        return new HookInput((p) => p, (ask) => systemPreferences.isTrustedAccessibilityClient(ask));
     }
     if (process.platform !== "linux") return new HookInput((p) => screen.screenToDipPoint(p));
     let warned = false;

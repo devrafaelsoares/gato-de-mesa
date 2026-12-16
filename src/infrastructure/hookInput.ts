@@ -42,13 +42,22 @@ export class HookInput implements InputSource {
     // Loaded lazily: the native module only exists where it is needed
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const hook = (require("uiohook-napi") as { uIOhook: UiohookApi }).uIOhook;
-    hook.on("keydown", (e) => emit({ kind: "key", code: evdev(e.keycode), down: true }));
-    hook.on("keyup", (e) => emit({ kind: "key", code: evdev(e.keycode), down: false }));
-    hook.on("mousedown", (e) => emit({ kind: "button", which: buttonOf(e.button), down: true }));
-    hook.on("mouseup", (e) => emit({ kind: "button", which: buttonOf(e.button), down: false }));
+    // libuiohook aborts the whole app (napi_fatal_error) when a listener throws, so none may
+    const on = (event: string, handle: (e: HookEvent) => void) =>
+      hook.on(event, (e) => {
+        try {
+          handle(e);
+        } catch (err) {
+          console.warn(`Erro ao tratar ${event} do teclado/mouse:`, err);
+        }
+      });
+    on("keydown", (e) => emit({ kind: "key", code: evdev(e.keycode), down: true }));
+    on("keyup", (e) => emit({ kind: "key", code: evdev(e.keycode), down: false }));
+    on("mousedown", (e) => emit({ kind: "button", which: buttonOf(e.button), down: true }));
+    on("mouseup", (e) => emit({ kind: "button", which: buttonOf(e.button), down: false }));
     // positive rotation scrolls down
-    hook.on("wheel", (e) => emit({ kind: "wheel", direction: e.rotation > 0 ? -1 : 1 }));
-    hook.on("mousemove", (e) => emit({ kind: "point", ...this.toDip({ x: e.x, y: e.y }) }));
+    on("wheel", (e) => emit({ kind: "wheel", direction: e.rotation > 0 ? -1 : 1 }));
+    on("mousemove", (e) => emit({ kind: "point", ...this.toDip({ x: e.x, y: e.y }) }));
     this.hook = hook;
     this.begin(true);
   }
