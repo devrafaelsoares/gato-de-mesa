@@ -1,6 +1,6 @@
 # Builds the downloads for every system and publishes them on a GitHub release.
 # A tag (git tag v0.2.0 && git push origin v0.2.0) builds and publishes everything.
-# "Run workflow" with a tag (e.g. v0.1.0) rebuilds and replaces that release's files.
+# "Run workflow" with a tag (e.g. v0.1.0) builds the chosen branch and replaces that release's files.
 # Each system uploads its own file as soon as it is ready: a slow one never holds the others back.
 # The download page (GitHub Pages, /instalar/) links to releases/latest/download/<name>,
 # so the file names below must stay the same from one version to the next.
@@ -35,7 +35,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.TAG || github.ref }}" }
       - run: cmake -S native -B native/build -A x64
       - run: cmake --build native/build --config Release --parallel
       - name: Inno Setup
@@ -60,7 +59,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.TAG || github.ref }}" }
       - run: sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev
       - run: make -C native -j"$(nproc)" build/gato-de-mesa
       - name: Package
@@ -86,7 +84,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.TAG || github.ref }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/cache@v4
@@ -111,7 +108,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.TAG || github.ref }}" }
       - run: cd extension && zip -qr ../gato-de-mesa-extensao.zip .
       - uses: actions/upload-artifact@v4
         with: { name: extension, path: gato-de-mesa-extensao.zip }

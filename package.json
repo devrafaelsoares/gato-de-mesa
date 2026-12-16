@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Um gatinho que vive na sua área de trabalho e digita junto com você",
+  "author": "Rafael Henrique",
   "main": "dist/main.js",
   "scripts": {
     "build": "node build.mjs",
@@ -51,7 +52,9 @@
         }
       ],
       "icon": "build/icon.png",
-      "publisherName": "Gato de Mesa"
+      "signtoolOptions": {
+        "publisherName": "Gato de Mesa"
+      }
     },
     "mac": {
       "target": "dmg",
