@@ -44,3 +44,29 @@ test("a grooming lasts a few seconds and the next one comes much later", () => {
   t += GROOM_MS + 1;
   assert.equal(brain.pose(false).grooming, null);
 });
+
+test("a pointer the cat notices but cannot reach leaves the paw on the mouse", () => {
+  let t = 1000;
+  const brain = new CatBrain(() => t, () => 0.5);
+  // darting fast just beyond the paws' reach, beside the cat
+  for (let i = 0; i < 12; i++) {
+    t += 40;
+    const x = i % 2 ? 228 : 236;
+    brain.handle({ type: "gaze", x: 0.9, y: 0, at: { x, y: 120 } });
+  }
+  const pose = brain.pose(false);
+  assert.equal(pose.right, "mouse", "the paw keeps the mouse");
+  assert.equal(pose.hunt, null, "no leap at what it can't get");
+});
+
+test("prey within reach does take the paw off the mouse", () => {
+  let t = 1000;
+  const brain = new CatBrain(() => t, () => 0.5);
+  brain.handle({ type: "gaze", x: 0.9, y: 0, at: { x: 260, y: 140 } });
+  for (let i = 0; i < 12; i++) {
+    t += 40;
+    const x = i % 2 ? 150 : 165;
+    brain.handle({ type: "gaze", x: 0.5, y: 0.2, at: { x, y: 150 } });
+  }
+  assert.notEqual(brain.pose(false).right, "mouse");
+});

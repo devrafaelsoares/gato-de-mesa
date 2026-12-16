@@ -195,10 +195,12 @@ std::optional<Bubble> CatBrain::handle(const CatInput& input) {
       // the pointer right by the cat is something to watch or hunt, not the user working:
       // only clicks, the wheel or moves away from the cat put the paw on the mouse
       if (noteDart(gaze_, t)) lastPrey_ = t;
-      const bool byTheCat = nearCat();
-      const bool hunted = t - lastPrey_ < PLAY_MS || (byTheCat && t < huntUntil_ + AFTER_HUNT_MS);
+      // near enough to notice is not near enough to grab: out of the paws' reach it only watches,
+      // and the paw keeps working the mouse
+      const bool inReach = nearCat() && (!pointerAt_ || withinPawReach(pointerAt_->x, pointerAt_->y));
+      const bool hunted = t - lastPrey_ < PLAY_MS || (inReach && t < huntUntil_ + AFTER_HUNT_MS);
       if (hunted) mouseUntil_ = 0;
-      else if (!byTheCat) mouseUntil_ = std::max(mouseUntil_, t + MOUSE_HOLD_MS);
+      else if (!inReach) mouseUntil_ = std::max(mouseUntil_, t + MOUSE_HOLD_MS);
       return std::nullopt;
     }
   }
@@ -262,7 +264,8 @@ bool CatBrain::noteDart(const Gaze& gaze, double t) {
   // out of reach (under the desk, too far): it watches, wide-eyed, but never leaps at what it can't get
   if (pointerAt_ && !withinPawReach(pointerAt_->x, pointerAt_->y)) {
     watchUntil_ = t + HUNT_MS;
-    return true;
+    // its paw stays on the mouse: only prey it could reach takes it off
+    return false;
   }
   keepRecent(darts_, t, 500);
   darts_.push_back(t);

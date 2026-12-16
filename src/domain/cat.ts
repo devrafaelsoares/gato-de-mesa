@@ -299,10 +299,12 @@ export class CatBrain {
         // the pointer right by the cat is something to watch or hunt, not the user working:
         // only clicks, the wheel or moves away from the cat put the paw on the mouse
         if (prey) this.lastPrey = t;
-        const byTheCat = this.nearCat();
-        const hunted = t - this.lastPrey < PLAY_MS || (byTheCat && t < this.huntUntil + AFTER_HUNT_MS);
+        // near enough to notice is not near enough to grab: out of the paws' reach it only watches,
+        // and the paw keeps working the mouse
+        const inReach = this.nearCat() && (!this.pointerAt || withinPawReach(this.pointerAt));
+        const hunted = t - this.lastPrey < PLAY_MS || (inReach && t < this.huntUntil + AFTER_HUNT_MS);
         if (hunted) this.mouseUntil = 0;
-        else if (!byTheCat) this.mouseUntil = Math.max(this.mouseUntil, t + MOUSE_HOLD_MS);
+        else if (!inReach) this.mouseUntil = Math.max(this.mouseUntil, t + MOUSE_HOLD_MS);
         return null;
       }
     }
@@ -362,7 +364,8 @@ export class CatBrain {
     const petted = this.strokes.some((s) => t - s < PET_WINDOW_MS);
     if (!near || speed < DART_SPEED || petted) return false;
     // out of reach (under the desk, too far): it watches, wide-eyed, but never leaps at what it can't get
-    if (this.pointerAt && !withinPawReach(this.pointerAt)) { this.watchUntil = t + HUNT_MS; return true; }
+    // its paw stays on the mouse: only prey it could reach takes it off
+    if (this.pointerAt && !withinPawReach(this.pointerAt)) { this.watchUntil = t + HUNT_MS; return false; }
     this.darts = [...this.darts.filter((d) => t - d < 500), t];
     if (turned) this.lastTurn = t;
     if (this.darts.length < DARTS_TO_HUNT || t - this.lastTurn > 500) return true;
