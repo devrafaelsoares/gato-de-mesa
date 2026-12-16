@@ -47,6 +47,9 @@ pkill -x "Gato de Mesa" >/dev/null 2>&1 || true
 rm -rf "$DEST/$APP"
 ditto "$MOUNT/$APP" "$DEST/$APP"
 xattr -dr com.apple.quarantine "$DEST/$APP" 2>/dev/null || true
+# sign it again here, ad hoc and without the hardened runtime: older builds came with it on, and
+# its library validation then refuses Electron Framework ("different Team IDs") and nothing opens
+codesign --force --deep --sign - "$DEST/$APP" >/dev/null 2>&1 || true
 
 say "Pronto! Abrindo o gato."
 open "$DEST/$APP"

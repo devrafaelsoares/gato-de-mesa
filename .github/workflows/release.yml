@@ -112,7 +112,9 @@ jobs:
               -c.mac.hardenedRuntime=true -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist
           else
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --arm64 --x64 --publish never
+            # ad hoc signatures carry no Team ID, and the hardened runtime's library validation then
+            # refuses to load Electron Framework ("different Team IDs"): the app dies before any window
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --arm64 --x64 --publish never -c.mac.hardenedRuntime=false
           fi
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: release/*.dmg }

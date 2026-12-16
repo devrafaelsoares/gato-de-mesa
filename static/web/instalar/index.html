@@ -87,8 +87,8 @@
           <ol class="steps">
             <li><h3>Abra Ajustes do Sistema, Privacidade e Segurança</h3><p>Role até o fim, onde aparece “O Gato de Mesa foi bloqueado”, clique em <b>Abrir Mesmo Assim</b> e confirme com sua senha.</p></li>
             <li><h3>Ou libere pelo Terminal</h3>
-              <div class="code"><code id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"</code><button class="btn ghost copy" data-copy="mac-cmd">Copiar</button></div>
-              <p class="hint">Serve também quando o Mac diz que o app “está danificado”.</p></li>
+              <div class="code"><code id="mac-cmd">xattr -dr com.apple.quarantine "/Applications/Gato de Mesa.app"; codesign --force --deep --sign - "/Applications/Gato de Mesa.app"</code><button class="btn ghost copy" data-copy="mac-cmd">Copiar</button></div>
+              <p class="hint">Serve também quando o Mac diz que o app “está danificado” ou quando ele não abre.</p></li>
           </ol>
         </details>
       </div>
