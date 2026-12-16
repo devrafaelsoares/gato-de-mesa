@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="foco.css">
+</head>
+<body class="popup">
+  <header class="topo">
+    <svg class="rosto" viewBox="0 0 120 96" aria-hidden="true">
+      <path d="M22 44 C20 28 22 12 27 5 Q30 1 35 5 C43 12 50 20 54 28 Z M98 44 C100 28 98 12 93 5 Q90 1 85 5 C77 12 70 20 66 28 Z" fill="#17171a"/>
+      <path d="M60 22 C86 22 104 34 106 54 C108 78 88 94 60 94 C32 94 12 78 14 54 C16 34 34 22 60 22 Z" fill="#17171a"/>
+      <g class="olho-aberto"><ellipse cx="40" cy="56" rx="10" ry="10" fill="#b9d35a"/><ellipse class="pupila" cx="40" cy="56" rx="3" ry="8" fill="#111"/>
+        <ellipse cx="80" cy="56" rx="10" ry="10" fill="#b9d35a"/><ellipse class="pupila" cx="80" cy="56" rx="3" ry="8" fill="#111"/></g>
+      <path class="olho-fechado" d="M31 57 Q40 63 49 57 M71 57 Q80 63 89 57" stroke="#e4ded3" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M56 70 L64 70 L60 75 Z" fill="#e8a0a8"/>
+    </svg>
+    <div>
+      <h1 id="titulo">O gato está cochilando</h1>
+      <p id="subtitulo">Ligue o foco e ele vigia as abas para você.</p>
+    </div>
+  </header>
+
+  <section id="parado">
+    <fieldset class="tempos">
+      <legend>Por quanto tempo?</legend>
+      <label><input type="radio" name="tempo" value="25" checked><span>25 min</span></label>
+      <label><input type="radio" name="tempo" value="50"><span>50 min</span></label>
+      <label><input type="radio" name="tempo" value="0"><span>Até eu desligar</span></label>
+    </fieldset>
+    <button class="botao" id="comecar" type="button">Começar o foco</button>
+  </section>
+
+  <section id="ativo" hidden>
+    <p class="relogio" id="relogio" aria-live="off">25:00</p>
+    <button class="botao botao--leve" id="parar" type="button">Parar o foco</button>
+  </section>
+
+  <section class="sites">
+    <h2>Sites que o gato fecha</h2>
+    <ul id="lista"></ul>
+    <form id="novo" autocomplete="off">
+      <input id="dominio" type="text" inputmode="url" placeholder="ex.: youtube.com" aria-label="Site para o gato fechar">
+      <button type="submit">Adicionar</button>
+    </form>
+    <p class="erro" id="erro" role="alert" hidden></p>
+  </section>
+
+  <footer class="rodape" id="contagem"></footer>
+  <script src="sites.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

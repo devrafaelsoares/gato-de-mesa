@@ -1,4 +1,4 @@
-import { gazeToward } from "../domain/cat";
+import { gazeToward, toCatUnits } from "../domain/cat";
 import { labelForScanCode } from "../domain/keyboard";
 import { DEFAULT_DEVICES } from "../domain/catalog";
 import { FULL_KEYBOARD } from "../domain/keyboardLayout";
@@ -18,7 +18,8 @@ export class InputRelay {
 
   constructor(
     private readonly source: InputSource,
-    private readonly head: () => Point,
+    /** The cat's drawing on screen */
+    private readonly catBox: () => Rect,
     private readonly desktop: () => Rect,
     private readonly send: (input: CatInput) => void,
     private readonly onDevices: (devices: Devices) => void,
@@ -67,7 +68,10 @@ export class InputRelay {
     if (this.gazeTimer) return;
     this.gazeTimer = setTimeout(() => {
       this.gazeTimer = null;
-      this.send({ type: "gaze", ...gazeToward(this.pointer, this.head()) });
+      const box = this.catBox();
+      // the head sits at x = 100 of a viewBox spanning -24..200
+      const head = { x: box.x + box.width * (124 / 224), y: box.y + box.height / 3 };
+      this.send({ type: "gaze", ...gazeToward(this.pointer, head), at: toCatUnits(this.pointer, box) });
     }, GAZE_INTERVAL_MS);
   }
 }

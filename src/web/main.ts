@@ -1,10 +1,13 @@
 // Web demo: the same cat as the desktop app, reacting to what happens inside
 // this page (a browser cannot see keys typed in other programs).
-import { CatBrain, gazeToward } from "../domain/cat";
-import { DESK_COLORS, PRESET_SKINS } from "../domain/catalog";
+import { CatBrain, gazeToward, toCatUnits } from "../domain/cat";
+import { DEFAULT_DEVICES, DEFAULT_SETTINGS, DESK_COLORS, PRESET_SKINS } from "../domain/catalog";
+import { activeTheme, type ThemeChoice } from "../domain/theme";
 import { labelForScanCode } from "../domain/keyboard";
-import type { CatInput, MouseButton } from "../domain/types";
+import type { CatInput, MouseButton, Settings } from "../domain/types";
+import { SettingsPanel, type PointerKind } from "../ui/panel";
 import { CatView } from "../renderer/catView";
+import { Jingle } from "../renderer/jingle";
 import { Purr } from "../renderer/purr";
 
 // KeyboardEvent.code -> Linux evdev scan code, the numbering the cat understands
@@ -32,8 +35,7 @@ const host = document.getElementById("cat")!;
 const view = new CatView(host);
 const brain = new CatBrain();
 const purr = new Purr();
-let skinId = localStorageGet("skin") ?? "felix";
-let deskColor = localStorageGet("desk") ?? DESK_COLORS[0].value;
+const jingle = new Jingle();
 
 function localStorageGet(key: string): string | null {
   try { return localStorage.getItem(`gato:${key}`); } catch { return null; }
@@ -42,26 +44,81 @@ function localStorageSet(key: string, value: string): void {
   try { localStorage.setItem(`gato:${key}`, value); } catch { /* private mode: just not remembered */ }
 }
 
+// Settings live in this browser only; the panel is the same one the desktop app shows
+const settings: Settings = {
+  ...DEFAULT_SETTINGS,
+  skinId: localStorageGet("skin") ?? "felix",
+  keyboardColor: localStorageGet("keyboard") ?? localStorageGet("desk") ?? DESK_COLORS[0].value,
+  mouseColor: localStorageGet("mouse") ?? localStorageGet("desk") ?? DESK_COLORS[0].value,
+  theme: (localStorageGet("theme") as ThemeChoice | null) ?? "auto",
+  privacy: localStorageGet("privacy") === "true",
+  pointerGrab: localStorageGet("grab") !== "false",
+};
+const STORED: Partial<Record<keyof Settings, string>> = { skinId: "skin", keyboardColor: "keyboard", mouseColor: "mouse", theme: "theme", privacy: "privacy", pointerGrab: "grab" };
+
 function paint(): void {
-  const skin = PRESET_SKINS.find((s) => s.id === skinId) ?? PRESET_SKINS[0];
-  view.paint(skin, deskColor, deskColor);
+  const skin = PRESET_SKINS.find((s) => s.id === settings.skinId) ?? PRESET_SKINS[0];
+  view.paint(skin, settings.keyboardColor, settings.mouseColor);
+  view.setTheme(activeTheme(settings.theme, new Date()));
+  // the page goes dead under the paws only when the cat is allowed to hold the pointer
+  document.body.classList.toggle("can-grab", settings.pointerGrab);
 }
 
-// Controls
-const skinSelect = document.getElementById("skin") as HTMLSelectElement;
-for (const s of PRESET_SKINS) skinSelect.add(new Option(s.name, s.id, false, s.id === skinId));
-skinSelect.addEventListener("change", () => { skinId = skinSelect.value; localStorageSet("skin", skinId); paint(); });
-const deskSelect = document.getElementById("desk") as HTMLSelectElement;
-for (const c of DESK_COLORS) deskSelect.add(new Option(c.name, c.value, false, c.value === deskColor));
-deskSelect.addEventListener("change", () => { deskColor = deskSelect.value; localStorageSet("desk", deskColor); paint(); });
+// Mouse or touchpad: chosen by hand, or guessed from how the wheel scrolls
+let pointerChoice = (localStorageGet("pointer") as PointerKind | null) ?? "auto";
+let sawTouchpad = localStorageGet("pointer-seen") === "touchpad";
+let shownTouchpad: boolean | null = null;
+function showPointer(): void {
+  const touchpad = pointerChoice === "touchpad" || (pointerChoice === "auto" && sawTouchpad);
+  if (touchpad === shownTouchpad) return;
+  shownTouchpad = touchpad;
+  view.showDevices({ ...DEFAULT_DEVICES, pointer: { name: "", touchpad } });
+}
+/** A touchpad scrolls in small pixel steps and sideways too; a mouse wheel jumps in big notches */
+function guessPointer(e: WheelEvent): void {
+  if (sawTouchpad || e.deltaMode !== 0) return;
+  if (Math.abs(e.deltaX) > 0.5 || (Math.abs(e.deltaY) > 0 && Math.abs(e.deltaY) < 40) || !Number.isInteger(e.deltaY)) {
+    sawTouchpad = true;
+    localStorageSet("pointer-seen", "touchpad");
+    showPointer();
+  }
+}
+
+const panel = new SettingsPanel(document.getElementById("settings")!, {
+  update(patch) {
+    Object.assign(settings, patch);
+    for (const [key, value] of Object.entries(patch)) {
+      const stored = STORED[key as keyof Settings];
+      if (stored) localStorageSet(stored, String(value));
+    }
+    paint();
+    drawPanel();
+  },
+  action() { /* the page has no editor, menu window or quitting */ },
+  pointerKind(kind) {
+    pointerChoice = kind;
+    localStorageSet("pointer", kind);
+    showPointer();
+    drawPanel();
+  },
+});
+const drawPanel = () => panel.render({
+  settings, skins: PRESET_SKINS, pointerKind: pointerChoice,
+  can: { size: false, editor: false, study: false, keyControl: false, extension: false, greenScreen: false, quit: false },
+});
 paint();
+showPointer();
+drawPanel();
 
 const send = (input: CatInput) => {
   const bubble = brain.handle(input);
-  if (bubble) view.bubble(bubble);
+  if (bubble && !settings.privacy) view.bubble(bubble);
 };
+// for trying the cat's actions from the browser console, e.g. gatoSend({ type: "celebrate", ms: 3000 })
+(globalThis as { gatoSend?: typeof send }).gatoSend = send;
 const typing = document.getElementById("type") as HTMLInputElement;
-const inForm = (t: EventTarget | null) => t instanceof HTMLSelectElement;
+// keys and clicks inside the settings panel are for the panel, not for the cat
+const inForm = (t: EventTarget | null) => t instanceof Element && t.closest(".panel, select") !== null;
 
 // Keyboard: keys anywhere on the page
 const held = new Set<string>();
@@ -98,23 +155,28 @@ window.addEventListener("pointermove", (e) => {
   const now = performance.now();
   if (now - lastGaze < 33) return;
   lastGaze = now;
-  const r = host.getBoundingClientRect();
+  const r = (host.querySelector("svg") ?? host).getBoundingClientRect();
+  const box = { x: r.left, y: r.top, width: r.width, height: r.height };
+  const p = { x: e.clientX, y: e.clientY };
   // the head sits at x = 100 of a drawing spanning -24..200
-  send({ type: "gaze", ...gazeToward({ x: e.clientX, y: e.clientY }, { x: r.left + r.width * (124 / 224), y: r.top + r.height / 3 }) });
+  send({ type: "gaze", ...gazeToward(p, { x: r.left + r.width * (124 / 224), y: r.top + r.height / 3 }), at: toCatUnits(p, box) });
 });
 const BUTTONS: MouseButton[] = ["left", "middle", "right"];
 window.addEventListener("pointerdown", (e) => { if (!inForm(e.target) && e.pointerType === "mouse") send({ type: "button", which: BUTTONS[e.button] ?? "left", down: true }); });
 window.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") send({ type: "button", which: BUTTONS[e.button] ?? "left", down: false }); });
-window.addEventListener("wheel", (e) => send({ type: "wheel", direction: e.deltaY < 0 ? 1 : -1 }), { passive: true });
+window.addEventListener("wheel", (e) => { guessPointer(e); send({ type: "wheel", direction: e.deltaY < 0 ? 1 : -1 }); }, { passive: true });
 host.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // Petting: strokes over the head (mouse or finger)
 view.onPet(() => brain.stroke());
 
+let slammed = false;
 const frame = () => {
-  const pose = brain.pose(false);
+  const pose = brain.pose(settings.privacy);
   view.render(pose);
   purr.set(pose.petting);
+  if (pose.slam && !slammed && activeTheme(settings.theme, new Date()) === "christmas") jingle.ring();
+  slammed = pose.slam;
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

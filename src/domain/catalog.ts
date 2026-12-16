@@ -1,4 +1,5 @@
 import { FULL_KEYBOARD } from "./keyboardLayout";
+import { DEFAULT_BLOCKED } from "./focus";
 import type { Devices, Pattern, Settings, Size, Skin } from "./types";
 
 const skin = (id: string, name: string, pattern: Pattern, body: string, belly: string, accent: string, accent2: string, eyes: string, nose: string, eyeRight = eyes): Skin =>
@@ -51,7 +52,18 @@ export const DEFAULT_SETTINGS: Settings = {
   keyboardColor: "#efe9dc",
   mouseColor: "#efe9dc",
   privacy: false,
+  pointerGrab: true,
+  blockedSites: [...DEFAULT_BLOCKED],
   greenScreen: false,
+  theme: "auto",
+  focusGuard: true,
+  studyUntil: null,
+  keyControl: "ask",
+  keyToken: null,
+  studyLength: null,
+  breakUntil: null,
+  closedDay: "",
+  closedCount: 0,
   customSkins: [],
 };
 

@@ -45,13 +45,17 @@ svg[data-petting="true"] .ear-right { transform: rotate(7deg) translateY(1px); }
 .eye-line, .eye-happy { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0; transition: opacity 90ms; }
 svg[data-eyes="closed"] .eye-open, svg[data-eyes="happy"] .eye-open { transform: scaleY(.05); opacity: 0; }
 svg[data-eyes="closed"] .eye-line, svg[data-eyes="happy"] .eye-happy { opacity: 1; }
-svg[data-eyes="sleepy"] .eye-open { transform: scaleY(.45); }
+/* Drowsy: the lids come down over the eyes (the eye keeps its shape), ears sag a little */
+.eyelid { transform: translateY(calc(var(--lid, 0) * 13px)); }
+svg[data-drowsy="true"] .head { transition-duration: .12s; }
+svg[data-drowsy="true"] .ear-left { transform: rotate(calc(var(--droop, 0) * -9deg)) translateY(calc(var(--droop, 0) * 1px)); }
+svg[data-drowsy="true"] .ear-right { transform: rotate(calc(var(--droop, 0) * 9deg)) translateY(calc(var(--droop, 0) * 1px)); }
 .pupil { transition: transform 90ms linear; transform: translate(var(--px, 0px), var(--py, 0px)); }
 .pupil ellipse { transform-box: fill-box; transform-origin: center; transition: transform .3s; }
 svg[data-excited="true"] .pupil ellipse { transform: scale(1.3); }
 
 /* Forelegs: drawn from code, shoulder to paw */
-.pad { stroke: rgba(0,0,0,.16); stroke-width: .8; }
+.pad { stroke: none; }
 
 /* Tail: lazy sway, quick wag when excited */
 .tail, .tail-wag { transform-origin: 136px 162px; }
@@ -61,11 +65,17 @@ svg[data-excited="true"] .tail-wag { animation: wag .35s ease-in-out infinite; }
 @keyframes wag { 50% { transform: rotate(-8deg); } }
 
 /* Keyboard: shiny caps, accent keys, lock lights */
-.cap-top { fill: url(#cap-shine); transition: fill 70ms, transform 70ms; }
+/* a typed key glows for a moment after the paw leaves, leaving a fading trail of what was typed */
+.cap-top { fill: url(#cap-shine); transition: transform 150ms cubic-bezier(.3, 1.6, .5, 1); }
+.cap-glow { fill: #f29b3b; opacity: 0; pointer-events: none; transition: opacity 900ms cubic-bezier(.2, .7, .3, 1), transform 150ms cubic-bezier(.3, 1.6, .5, 1); }
+.cap.down .cap-glow { opacity: 1; transform: translateY(1.5px); transition: opacity 30ms, transform 45ms ease-in; }
+.cap-side { transition: transform 150ms cubic-bezier(.3, 1.6, .5, 1); }
 .cap-side { fill: #c9c0ae; }
 .cap.accent .cap-top { fill: #f3c77a; }
 .cap.accent .cap-side { fill: #c99543; }
-.cap.down .cap-top { fill: #f29b3b; transform: translateY(1.1px); }
+/* a pressed key sinks fast under the paw and springs back up with a tiny overshoot */
+.cap.down .cap-top { fill: #f29b3b; transform: translateY(1.5px); transition: fill 40ms, transform 45ms ease-in; }
+.cap.down .cap-side { transform: translateY(.4px) scaleY(.7); transform-box: fill-box; transform-origin: bottom; transition: transform 45ms ease-in; }
 .led { fill: #6b6b70; }
 svg[data-num="true"] .led-num, svg[data-caps="true"] .led-caps { fill: #7dffa0; }
 
@@ -139,3 +149,155 @@ svg[data-dragging="true"] .feet { transform: translateY(5px); transition: transf
 /* Put down: lands on its seat with a soft squash */
 svg.landing .breath { animation: land .38s ease-out; }
 @keyframes land { 0% { transform: translateY(-4px); } 45% { transform: scale(1.04, .94); } 75% { transform: scale(.98, 1.02); } 100% { transform: none; } }
+
+/* ---------- Natal: gorro, cachecol com sino, luzes no teclado, neve ---------- */
+.xmas { display: none; }
+svg[data-theme="christmas"] .xmas { display: inline; }
+
+/* Pompom bobs on its own, bounces when the cat gets excited */
+/* the pompom swings on a spring from script */
+@keyframes pom { 50% { transform: rotate(5deg); } }
+@keyframes pom-bounce { 50% { transform: rotate(-9deg) translateY(1px); } }
+
+/* The bell jingles on a hard Enter and swings while typing fast */
+.bell { transform-origin: 104px 113px; }
+svg[data-slam="true"] .bell { animation: jingle .5s cubic-bezier(.3, 1.6, .5, 1); }
+svg[data-excited="true"] .bell { animation: swing .5s ease-in-out infinite; }
+@keyframes jingle { 20% { transform: rotate(-22deg); } 45% { transform: rotate(16deg); } 70% { transform: rotate(-7deg); } }
+@keyframes swing { 50% { transform: rotate(9deg); } 0%, 100% { transform: rotate(-9deg); } }
+
+/* Lights: a slow chase, livelier while typing */
+.bulb-glass { fill: var(--c); }
+.bulb-glow { fill: var(--c); opacity: .28; }
+.bulb .bulb-glass, .bulb .bulb-glow { animation: twinkle 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.bulb .bulb-glow { animation-name: glow; }
+@keyframes glow { 0%, 100% { opacity: .38; } 50% { opacity: .06; } }
+svg[data-excited="true"] .bulb .bulb-glass, svg[data-excited="true"] .bulb .bulb-glow { animation-duration: .8s; }
+svg[data-sleeping="true"] .bulb .bulb-glass, svg[data-sleeping="true"] .bulb .bulb-glow { animation-duration: 6s; }
+
+/* Snow drifts down, sparkles twinkle */
+.flake { fill: #fff; opacity: 0; animation: snow var(--t, 8s) linear infinite; animation-delay: var(--d, 0s); }
+@keyframes snow { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: .85; } 85% { opacity: .7; } 100% { opacity: 0; transform: translate(var(--dx, 0px), 190px); } }
+.sparkle { fill: #ffe7a3; transform-box: fill-box; transform-origin: center; opacity: 0; animation: sparkle 3.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(.4); } 45% { opacity: .95; transform: scale(1); } 60% { opacity: .9; transform: scale(.95) rotate(20deg); } }
+body.green .season { display: none; }
+
+/* ---------- Bronca: o gato fechou um site que distrai ---------- */
+.cross { display: none; }
+svg[data-scolding="true"] .cross { display: inline; animation: cross .5s ease-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes cross { to { transform: scale(1.25); } }
+svg[data-scolding="true"] .ear-left { transform: rotate(-17deg) translateY(2px); }
+svg[data-scolding="true"] .ear-right { transform: rotate(17deg) translateY(2px); }
+svg[data-scolding="true"] .eye-open { transform: scaleY(.58); }
+svg[data-scolding="true"] .head { animation: shake .36s ease-in-out 2; }
+@keyframes shake { 25% { transform: translateX(-1.5px) rotate(-3deg); } 75% { transform: translateX(1.5px) rotate(3deg); } }
+svg[data-scolding="true"] .tail-wag { animation: wag .22s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flake, .sparkle, .hat-pom, .bulb .bulb-glass, .bulb .bulb-glow { animation: none !important; }
+  .flake { display: none; }
+  .sparkle { opacity: .7; transform: none; }
+  svg[data-scolding="true"] .head, svg[data-slam="true"] .bell, svg[data-excited="true"] .bell { animation: none; }
+}
+
+/* Legs read as legs: a faint edge where they cross the body */
+.limb-line { fill: none; stroke: color-mix(in srgb, var(--body), #fff 24%); stroke-width: 1.1; stroke-linecap: round; opacity: .8; pointer-events: none; }
+/* The hat covers the right ear */
+svg[data-theme="christmas"] .ear-right { display: none; }
+
+/* Eyelids: shut fast, open a little slower, both eyes together */
+.eye-open { transition: transform 130ms cubic-bezier(.2, .8, .3, 1), opacity 0s; }
+svg[data-eyes="closed"] .eye-open, svg[data-eyes="happy"] .eye-open { transition: transform 70ms ease-in, opacity 0s 70ms; }
+/* Pupils dart to where the cat looks, overshoot a hair and settle; they widen when excited or hunting */
+.pupil { transition: transform 160ms cubic-bezier(.3, 1.45, .5, 1); }
+.pupil circle { transform-box: fill-box; transform-origin: center; transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
+svg[data-excited="true"] .pupil circle { transform: scale(1.25); }
+svg[data-hunting="true"] .pupil circle { transform: scale(1.45); }
+svg[data-dragging="true"] .pupil circle { transform: scale(.7); }
+.glint { pointer-events: none; }
+
+/* Soft volume on a flat drawing: darker at the body's edges and under the chin, a touch of light on the crown */
+.shade-body, .shade-head, .paw-shadow { pointer-events: none; }
+.paw-shadow { fill: #000; filter: blur(.6px); }
+
+/* Stern: "não é para ficar mexendo nisso". Brows pulled down, narrowed eyes, a flat mouth, ears turned out */
+.brows, .mouth-flat { opacity: 0; transition: opacity 120ms; }
+svg[data-stern="true"] .brows, svg[data-stern="true"] .mouth-flat { opacity: 1; }
+svg[data-stern="true"] .mouth { opacity: 0; }
+svg[data-stern="true"] .eye-open { transform: scaleY(.6); }
+svg[data-stern="true"] .ear-left { transform: rotate(-9deg); }
+svg[data-stern="true"] .ear-right { transform: rotate(9deg); }
+.ear-left, .ear-right { transition: transform 180ms cubic-bezier(.3, 1.4, .5, 1); }
+
+/* Backspace again and again: ears drop and turn out, eyes go a little worried */
+svg[data-fretting="true"] .ear-left { transform: rotate(-18deg) translateY(3px); }
+svg[data-fretting="true"] .ear-right { transform: rotate(18deg) translateY(3px); }
+svg[data-fretting="true"] .eye-open { transform: scaleY(.82); }
+/* A click: the ear on the mouse side flicks towards it */
+svg:not([data-button="none"]) .ear-left { transform: rotate(-8deg); }
+/* The tail bell sways and rings with the tail */
+.tail-bell-swing { transform-box: fill-box; transform-origin: 50% 0; animation: swing 1.6s ease-in-out infinite; }
+svg[data-excited="true"] .tail-bell-swing { animation-duration: .5s; }
+.tufts { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .tail-bell-swing { animation: none; } }
+
+/* Indignation with weight: brows drop in and overshoot, pupils shrink to a hard stare,
+   breath goes short, the tail lashes and the cross mark pulses */
+.brow { transform-box: fill-box; transform-origin: 85% 50%; transform: translateY(-4px) rotate(0deg); transition: transform 240ms cubic-bezier(.3, 1.8, .5, 1), opacity 120ms; }
+.brow-r { transform-origin: 15% 50%; }
+svg[data-stern="true"] .brow-l { transform: translateY(0) rotate(4deg); }
+svg[data-stern="true"] .brow-r { transform: translateY(0) rotate(-4deg); }
+svg[data-stern="true"] .eye-open { transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1); }
+svg[data-stern="true"] .pupil circle { transform: scale(.72); }
+svg[data-stern="true"] .breath { animation-duration: 1.5s; }
+svg[data-stern="true"] .tail-wag { animation: lash 1.1s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes lash { 0%, 100% { transform: rotate(3deg); } 35% { transform: rotate(-11deg); } }
+svg[data-stern="true"] .cross { display: inline; animation: cross .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .brow { transition: none; }
+  svg[data-stern="true"] .tail-wag, svg[data-stern="true"] .cross { animation: none; }
+}
+
+/* Speech over the head: pops in, stays to be read, floats off */
+.speech rect, .speech path { fill: #fff; stroke: #222; stroke-width: 1; }
+.speech path { stroke-width: 0; }
+.speech text { font: 700 7.6px system-ui, sans-serif; fill: #222; }
+.speech { transform-box: fill-box; transform-origin: 50% 100%; animation: say 2.8s cubic-bezier(.2, 1.3, .4, 1) forwards; }
+@keyframes say { 0% { opacity: 0; transform: translateY(4px) scale(.85); } 10% { opacity: 1; transform: none; } 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }
+/* Break: a mug of coffee beside the keyboard, steam rising */
+.mug { opacity: 0; transform-box: fill-box; transition: opacity 300ms; pointer-events: none; }
+svg[data-break="true"] .mug { opacity: 1; }
+.steam path { animation: steam 2.2s ease-in-out infinite; animation-delay: var(--d); opacity: 0; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(2px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
+svg[data-break="true"] .breath { animation-duration: 4.8s; }
+@media (prefers-reduced-motion: reduce) { .speech { animation-duration: 3s; } .steam path { animation: none; opacity: .6; } }
+
+/* The hunt: ears pricked flat forward and eyes locked while crouching, ears pinned back mid-leap */
+svg[data-hunt="stalk"] .ear-left, svg[data-hunt="wiggle"] .ear-left { transform: rotate(9deg) scaleY(.9); }
+svg[data-hunt="stalk"] .ear-right, svg[data-hunt="wiggle"] .ear-right { transform: rotate(-9deg) scaleY(.9); }
+svg[data-hunt="pounce"] .ear-left { transform: rotate(-14deg) scaleY(.82); }
+svg[data-hunt="pounce"] .ear-right { transform: rotate(14deg) scaleY(.82); }
+svg[data-hunt="stalk"] .pupil circle, svg[data-hunt="wiggle"] .pupil circle { transform: scale(1.6); }
+svg[data-hunt="pounce"] .pupil circle { transform: scale(1.75); }
+svg[data-hunt="wiggle"] .tail-wag { animation-duration: .22s; }
+
+/* Caught it: the cursor peeks out from between the paws, ears up, pupils wide on the prize */
+.caught-cursor { opacity: 0; transition: opacity 120ms ease-out; pointer-events: none; }
+.caught-cursor[data-on] { opacity: 1; }
+svg[data-hunt="caught"] .ear-left { transform: rotate(3deg); }
+svg[data-hunt="caught"] .ear-right { transform: rotate(-3deg); }
+svg[data-hunt="caught"] .pupil circle { transform: scale(1.5); }
+/* Missed: ears swivel back, pupils shrink, and a casual lick as if nothing happened */
+svg[data-hunt="missed"] .ear-left { transform: rotate(-16deg) scaleY(.86); }
+svg[data-hunt="missed"] .ear-right { transform: rotate(16deg) scaleY(.86); }
+svg[data-hunt="missed"] .pupil circle { transform: scale(.85); }
+/* In the browser the real pointer hides while the cat holds it */
+body.can-grab:has(svg[data-hunt="caught"]) { cursor: none; }
+.lick-tongue { opacity: 0; transform-origin: 100px 92px; }
+svg[data-hunt="missed"] .lick-tongue { animation: lick .19s ease-in-out .3s infinite alternate; }
+@keyframes lick { from { opacity: 0; transform: scaleY(.3); } to { opacity: 1; transform: scaleY(1) translateY(.6px); } }
+@media (prefers-reduced-motion: reduce) { svg[data-hunt="missed"] .lick-tongue { animation: none; } }
+
+/* In the browser the page goes dead under the paws while the cat holds the cursor: no pointer, no clicks */
+body.can-grab:has(svg[data-hunt="caught"])::after { content: ""; position: fixed; inset: 0; z-index: 2147483647; cursor: none; }

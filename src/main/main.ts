@@ -1,13 +1,23 @@
-import { app, BrowserWindow, dialog, ipcMain, screen } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
 import { join } from "node:path";
 import { InputRelay } from "../application/inputRelay";
 import type { InputSource, Rect } from "../application/ports";
-import { ASPECT, DEFAULT_DEVICES, resolveSkin, SIZES } from "../domain/catalog";
+import { allSkins, ASPECT, DEFAULT_DEVICES, resolveSkin, SIZES } from "../domain/catalog";
 import type { CatInput, CatView, Devices, Settings, Skin } from "../domain/types";
+import { FocusBridge } from "../infrastructure/focusBridge";
+import { HackerTerminal } from "./hackerTerminal";
+import { PointerGrab } from "./pointerGrab";
+import { StudyWatcher, tabCloser } from "./studyMode";
+import { KeyboardPortal } from "../infrastructure/keyboardPortal";
+import { DEFAULT_BLOCKED, matchUrl, MAX_BLOCKED, normalizeDomain, targetOf, type Distraction, type Target } from "../domain/focus";
+import { DOMAINS } from "../domain/hacker";
+import { browserSessions } from "../infrastructure/browserTabs";
 import { HookInput } from "../infrastructure/hookInput";
 import { JsonSettingsStore } from "../infrastructure/jsonSettingsStore";
 import { LinuxEvdevInput } from "../infrastructure/linuxEvdevInput";
-import { buildMenu } from "./menu";
+import { MenuWindow } from "./menuWindow";
+import { installedBrowsers, openExtensionsPage } from "./browsers";
+import type { PanelAction, PanelModel } from "../ui/panel";
 
 // GNOME/Wayland ignores "always on top" for native Wayland windows; under
 // XWayland it is honoured, and transparency needs ARGB visuals.
@@ -21,11 +31,181 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const STATIC = join(__dirname, "..", "static");
 const store = new JsonSettingsStore(join(app.getPath("userData"), "settings.json"));
-let settings: Settings = store.load();
+let settings: Settings = sanitize(store.load());
+
+/** The settings file can be edited by hand: domains go into commands, so only clean ones are kept */
+function sanitize(loaded: Settings): Settings {
+  const raw: unknown = loaded.blockedSites;
+  const list = Array.isArray(raw) ? raw.map((d) => (typeof d === "string" ? normalizeDomain(d) : null)).filter((d): d is string => d !== null) : [...DEFAULT_BLOCKED];
+  return { ...loaded, blockedSites: [...new Set(list)].slice(0, MAX_BLOCKED) };
+}
 let cat: BrowserWindow;
 let editor: BrowserWindow | null = null;
 let relay: InputRelay;
 let devices: Devices = DEFAULT_DEVICES;
+// The browser extension tells the cat when it closed a distracting site
+const tellCat = (input: CatInput) => { if (cat && !cat.isDestroyed()) cat.webContents.send("input", input); };
+const hacker = new HackerTerminal(STATIC, tellCat);
+const grab = new PointerGrab();
+const menu = new MenuWindow(STATIC, join(__dirname, "preload.js"));
+// a distracting tab: the cat "hacks" it closed from a terminal; in privacy mode it only scolds
+const focusBridge = new FocusBridge((site, domain) => {
+  const target = reported(site, domain);
+  if (!cat || cat.isDestroyed() || settings.privacy) { tellCat({ type: "distraction", site: target.id, name: target.name }); return 0; }
+  countClosed();
+  return hacker.play(cat, target);
+}, () => {
+  const was = extensionConnected();
+  extensionSeen = Date.now();
+  if (!was) extensionChanged();
+  return studyActive();
+}, () => settings.blockedSites);
+/**
+ * What the extension reported, as the cat will name it. A domain is only trusted when it is on the
+ * user's own list; otherwise the known site's name, or just "Site": text from the network is never shown.
+ */
+function reported(site: Distraction, domain?: string): Target {
+  const d = domain ? normalizeDomain(domain) : null;
+  if (d && matchUrl(`https://${d}/`, settings.blockedSites)) return targetOf(d);
+  const listed = settings.blockedSites.map(targetOf).find((t) => t.id === site && site !== "other");
+  return listed ?? (site === "other" ? { id: "other", domain: "site", name: "Site" } : targetOf(DOMAINS[site]));
+}
+/** The extension asks every 30 s; a minute and a half of silence means it is gone (or the browser closed) */
+const extensionConnected = () => Date.now() - extensionSeen < 90_000;
+let extensionWasConnected = false;
+function extensionChanged(): void {
+  extensionWasConnected = extensionConnected();
+  installer?.webContents.send("install:status", extensionWasConnected);
+  menu.send("menu:model", menuModel());
+}
+setInterval(() => { if (extensionConnected() !== extensionWasConnected) extensionChanged(); }, 15_000);
+/** The extension asks about study mode every 30 s: when it is around, it is the one that closes tabs */
+let extensionSeen = 0;
+const studyActive = () => settings.studyUntil !== null && (settings.studyUntil === 0 || settings.studyUntil > Date.now());
+// study mode without the extension: the app reads the browsers' open tabs itself
+const closeTab = tabCloser();
+const NAG_EVERY_MS = 25_000;
+let lastNag = 0;
+// on Wayland, with the user's permission, the cat presses Ctrl+W itself through the system
+const usePortal = process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland";
+const portal = new KeyboardPortal();
+/** The tab in front of a browser the user touched in the last seconds, if it is on that site */
+const FRONT_FRESH_MS = 30_000;
+/** One of the cat's own windows has the keyboard: a Ctrl+W now would land on the cat, not the browser */
+const catHasFocus = () => BrowserWindow.getFocusedWindow() !== null;
+const siteInFront = (site: Target) => {
+  try { return browserSessions().some((s) => s.front !== null && matchUrl(s.front, settings.blockedSites)?.domain === site.domain && Date.now() - s.writtenAt < FRONT_FRESH_MS); } catch { return false; }
+};
+const study = new StudyWatcher(() => settings.blockedSites, (sites) => {
+  if (!cat || cat.isDestroyed() || settings.privacy || hacker.busy) return;
+  // the extension is installed: it closes the tab itself and starts the show through the bridge
+  if (Date.now() - extensionSeen < 75_000) return;
+  const front = sites.find(siteInFront);
+  // a social tab just came to the front and the cat can close it: act right away;
+  // otherwise (open in the back, or no way to close it) only nag now and then
+  const canActNow = front !== undefined && !catHasFocus() && (closeTab !== null || (usePortal && portal.ready));
+  if (!canActNow && Date.now() - lastNag < NAG_EVERY_MS) return;
+  lastNag = Date.now();
+  const site = front ?? sites[0];
+  if (closeTab) return void hacker.play(cat, site, "keyboard", () => { closeTab(site); countClosed(); });
+  if (usePortal && portal.ready) {
+    if (!siteInFront(site) || catHasFocus()) return void hacker.play(cat, site, "front");
+    // checked again right before pressing: the tab must still be in front and the keyboard not on the cat
+    return void hacker.play(cat, site, "keyboard", () => { if (siteInFront(site) && !catHasFocus()) { portal.closeTabInFront().then(countClosed, () => {}); } });
+  }
+  hacker.play(cat, site, "system");
+}, () => endStudyBlock());
+
+const today = () => new Date().toLocaleDateString("sv");
+const closedToday = () => (settings.closedDay === today() ? settings.closedCount : 0);
+function countClosed(): void { update({ closedDay: today(), closedCount: closedToday() + 1 }); }
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** End of a timed block: a little dance with the day's score, then a coffee break */
+let breakTimer: ReturnType<typeof setTimeout> | null = null;
+function endStudyBlock(): void {
+  const length = settings.studyLength;
+  update({ studyUntil: null });
+  if (!length) return;
+  const n = closedToday();
+  tellCat({ type: "celebrate", ms: 3200 });
+  tellCat({ type: "say", text: n > 0 ? `hoje: ${plural(n, "distração derrotada", "distrações derrotadas")} 🏆` : "bloco concluído! 🏆" });
+  const pause = length >= 50 * 60_000 ? 10 : 5;
+  breakTimer = setTimeout(() => {
+    breakTimer = null;
+    update({ breakUntil: Date.now() + pause * 60_000 });
+    startBreak();
+    tellCat({ type: "say", text: `pausa de ${pause} min ☕` });
+  }, 3400);
+}
+
+/** Shows the mug for what is left of the break, then calls the user back */
+function startBreak(): void {
+  if (breakTimer) clearTimeout(breakTimer);
+  breakTimer = null;
+  if (settings.breakUntil === null) return void tellCat({ type: "break", ms: 0 });
+  const left = settings.breakUntil - Date.now();
+  if (left <= 0) return backToStudy();
+  tellCat({ type: "break", ms: left });
+  breakTimer = setTimeout(backToStudy, left);
+}
+
+function backToStudy(): void {
+  breakTimer = null;
+  const length = settings.studyLength;
+  update({ breakUntil: null, studyUntil: length ? Date.now() + length : null });
+  tellCat({ type: "break", ms: 0 });
+  if (!length) return;
+  tellCat({ type: "stern", ms: 1400 });
+  tellCat({ type: "say", text: "volta pro estudo! 📚" });
+}
+
+/** Explains what the cat will do, then lets the system ask for the keyboard permission */
+async function askKeyControl(): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    title: "Gato de Mesa",
+    message: "Posso fechar as abas de redes sociais para você?",
+    detail: "No modo estudo, quando a aba de uma rede social estiver na frente no navegador, eu aviso no terminal e aperto Ctrl+W para fechá-la. "
+      + "Só faço isso no modo estudo e só com a aba dessas redes na frente.\n\n"
+      + "O sistema vai pedir sua permissão para eu usar o teclado. Você pode tirar essa permissão quando quiser pelo menu do gato, em Modo estudo.",
+    buttons: ["Permitir", "Agora não"],
+    defaultId: 0, cancelId: 1, noLink: true,
+  });
+  if (response !== 0) return update({ keyControl: "denied" });
+  update({ keyControl: "granted" });
+  await startPortal();
+}
+
+/** Opens the keyboard session; the system dialog only shows when it has no saved answer */
+async function startPortal(): Promise<void> {
+  if (!usePortal || settings.keyControl !== "granted" || portal.ready) return;
+  try {
+    const token = await portal.start(settings.keyToken);
+    if (token !== settings.keyToken) update({ keyToken: token });
+  } catch (e) {
+    if (e instanceof Error && e.message === "recusado") update({ keyControl: "denied", keyToken: null });
+  }
+}
+
+function toggleKeyControl(): void {
+  if (settings.keyControl === "granted") {
+    portal.stop();
+    update({ keyControl: "denied", keyToken: null });
+  } else askKeyControl();
+}
+
+/** Turning study mode on: first time on Wayland, ask; otherwise get the keyboard ready */
+function studyChanged(): void {
+  lastNag = 0;
+  // a new block (or turning it off) cancels a break that was about to start or still running
+  if (settings.studyUntil !== null && breakTimer) { clearTimeout(breakTimer); breakTimer = null; }
+  study.sync(settings.studyUntil);
+  if (settings.studyUntil === null || !usePortal) return;
+  if (settings.keyControl === "ask") askKeyControl();
+  else startPortal();
+}
+const syncFocusBridge = () => (settings.focusGuard ? focusBridge.start() : focusBridge.stop());
 
 const view = (): CatView => ({ settings, skin: resolveSkin(settings), devices });
 
@@ -34,7 +214,11 @@ function update(patch: Partial<Settings>): void {
   settings = { ...settings, ...patch };
   store.save(settings);
   if (resized) resize();
+  if ("focusGuard" in patch) syncFocusBridge();
+  if ("studyUntil" in patch) studyChanged();
+  if ("breakUntil" in patch && patch.breakUntil === null && breakTimer) { clearTimeout(breakTimer); breakTimer = null; tellCat({ type: "break", ms: 0 }); }
   cat.webContents.send("view", view());
+  menu.send("menu:model", menuModel());
 }
 
 function catSize(): { width: number; height: number } {
@@ -69,6 +253,8 @@ function createCat(): void {
     x: settings.position?.x ?? work.x + work.width - width - 40,
     y: settings.position?.y ?? work.y + work.height - height - 20,
     transparent: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
+    // clicking or dragging the cat never takes the keyboard away from what you are using
+    focusable: false,
     skipTaskbar: true, hasShadow: false, alwaysOnTop: true, backgroundColor: "#00000000",
     webPreferences: { preload: join(__dirname, "preload.js"), autoplayPolicy: "no-user-gesture-required" },
   });
@@ -77,6 +263,8 @@ function createCat(): void {
   // GNOME only honours skip-taskbar once the window is mapped
   cat.once("show", () => cat.setSkipTaskbar(true));
   cat.loadFile(join(STATIC, "index.html"));
+  // only "Sair" ends the cat: no shortcut or stray key closes its window
+  cat.on("close", (e) => { if (!quitting) e.preventDefault(); });
   snapshotIfRequested();
 }
 
@@ -118,16 +306,18 @@ function createInputSource(): InputSource {
 function startInput(): void {
   relay = new InputRelay(
     createInputSource(),
-    () => {
-      const b = cat.getBounds();
-      // the head sits at x = 100 of a viewBox spanning -24..200
-      return { x: b.x + b.width * (124 / 224), y: b.y + b.height / 3 };
-    },
+    () => cat.getContentBounds(),
     desktop,
-    (input: CatInput) => cat.webContents.send("input", input),
+    // during the terminal show the cat does only its own thing: your keys and mouse wait
+    (input: CatInput) => {
+      // a key press always frees a held pointer, right away
+      if (input.type === "key" && input.down && grab.active) grab.release();
+      if (!hacker.busy) cat.webContents.send("input", input);
+    },
     (current) => {
       devices = current;
       cat.webContents.send("view", view());
+      menu.send("menu:model", menuModel());
     },
   );
   relay.start();
@@ -156,19 +346,82 @@ ipcMain.on("drag:end", () => {
   settings = { ...settings, position: { x, y } };
   store.save(settings);
 });
-ipcMain.on("menu", () => buildMenu(settings, devices, { update, openEditor, quit: () => app.quit() }).popup({ window: cat }));
+ipcMain.on("grab", (_e, on: boolean) => {
+  if (on && settings.pointerGrab && !settings.privacy && !hacker.busy) grab.hold();
+  else grab.release();
+});
+ipcMain.on("menu", () => menu.toggle(cat.getBounds()));
+ipcMain.handle("menu:model", () => menuModel());
+ipcMain.on("menu:update", (_e, patch: Partial<Settings>) => update("blockedSites" in patch ? { ...patch, blockedSites: sanitize({ ...settings, ...patch }).blockedSites } : patch));
+ipcMain.on("menu:resize", (_e, height: number) => menu.fit(height));
+ipcMain.on("menu:action", (_e, name: PanelAction) => {
+  if (name === "keyControl") return toggleKeyControl();
+  menu.close();
+  if (name === "installExtension") openInstaller();
+  if (name === "editor") openEditor();
+  if (name === "quit") app.quit();
+});
+
+/** The extension installer: a guide window; it also turns on the link the extension talks to */
+let installer: BrowserWindow | null = null;
+const EXTENSION_DIR = join(app.getAppPath(), "extension");
+function openInstaller(): void {
+  if (installer && !installer.isDestroyed()) return installer.focus();
+  if (!settings.focusGuard) update({ focusGuard: true });
+  installer = new BrowserWindow({
+    width: 520, height: 640, title: "Instalar a extensão", autoHideMenuBar: true, backgroundColor: "#2f3b4c",
+    webPreferences: { preload: join(__dirname, "preload.js") },
+  });
+  installer.loadFile(join(STATIC, "install.html"));
+  installer.on("closed", () => (installer = null));
+}
+ipcMain.handle("install:info", () => ({
+  browsers: installedBrowsers().map(({ id, name, page, firefox }) => ({ id, name, page, firefox })),
+  folder: EXTENSION_DIR,
+  connected: extensionConnected(),
+}));
+ipcMain.handle("install:open", (_e, id: string) => {
+  const browser = installedBrowsers().find((b) => b.id === id);
+  return browser ? openExtensionsPage(browser) : false;
+});
+ipcMain.on("install:copy", (_e, text: string) => clipboard.writeText(String(text).slice(0, 500)));
+ipcMain.on("install:folder", () => { shell.openPath(EXTENSION_DIR); });
+
+/** Everything the settings menu shows, and what this computer lets it offer */
+function menuModel(): PanelModel {
+  return {
+    settings, skins: allSkins(settings), devices, extension: { connected: extensionConnected() },
+    can: { size: true, editor: true, study: true, keyControl: usePortal, extension: true, greenScreen: true, quit: true },
+  };
+}
 ipcMain.handle("skin:save", (_e, skin: Skin) => {
   const others = settings.customSkins.filter((s) => s.id !== skin.id);
   update({ customSkins: [...others, skin], skinId: skin.id });
 });
 
 app.whenReady().then(() => {
+  // no app menu, so no default shortcuts: a Ctrl+W landing on the cat must not close it
+  Menu.setApplicationMenu(null);
   // Linux compositors need a moment before a transparent window is created
   setTimeout(() => {
     createCat();
     startInput();
+    syncFocusBridge();
+    studyChanged();
+    // a break was running when the app closed
+    setTimeout(startBreak, 1500);
   }, process.platform === "linux" ? 300 : 0);
 });
 
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => relay?.stop());
+let quitting = false;
+app.on("before-quit", () => {
+  grab.release();
+  if (breakTimer) clearTimeout(breakTimer);
+  quitting = true;
+  relay?.stop();
+  focusBridge.stop();
+  hacker.stop();
+  study.stop();
+  portal.stop();
+});

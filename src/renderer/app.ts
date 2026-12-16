@@ -1,16 +1,32 @@
 import { CatBrain } from "../domain/cat";
+import { activeTheme, type Theme } from "../domain/theme";
 import type { CatView as View } from "../domain/types";
 import { desk } from "./bridge";
 import { CatView } from "./catView";
+import { Jingle } from "./jingle";
 import { Purr } from "./purr";
 
 const view = new CatView(document.getElementById("cat")!);
 const brain = new CatBrain();
 let privacy = false;
 const purr = new Purr();
+const jingle = new Jingle();
+let current: View | null = null;
+let theme: Theme = "none";
 
-function apply({ settings, skin, devices }: View): void {
+function applyTheme(): void {
+  if (!current) return;
+  theme = activeTheme(current.settings.theme, new Date());
+  view.setTheme(theme);
+}
+// "Automático" turns Christmas on and off by itself, even if the app never restarts
+setInterval(applyTheme, 60 * 60 * 1000);
+
+function apply(next: View): void {
+  const { settings, skin, devices } = next;
+  current = next;
   privacy = settings.privacy;
+  applyTheme();
   view.paint(skin, settings.keyboardColor, settings.mouseColor);
   view.showDevices(devices);
   document.body.classList.toggle("green", settings.greenScreen);
@@ -56,10 +72,18 @@ window.addEventListener("contextmenu", (e) => {
   desk.openMenu();
 });
 
+let slammed = false;
+let grabbing = false;
 const frame = () => {
   const pose = brain.pose(privacy);
   view.render(pose);
   purr.set(pose.petting);
+  if (pose.slam && !slammed && theme === "christmas" && !privacy) jingle.ring();
+  slammed = pose.slam;
+  // caught the cursor: the app takes the pointer away while the cat holds it
+  const holds = pose.hunt === "caught";
+  if (holds !== grabbing) desk.grab(holds);
+  grabbing = holds;
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

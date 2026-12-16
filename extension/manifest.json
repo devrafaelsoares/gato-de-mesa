@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Gato de Mesa: modo foco",
+  "short_name": "Gato foco",
+  "version": "0.1.0",
+  "description": "Durante o foco, o gato fecha com uma patada as abas do Instagram, do TikTok e dos sites que você escolher.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "Gato de Mesa: modo foco", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "background": { "service_worker": "background.js", "scripts": ["sites.js", "background.js"] },
+  "permissions": ["tabs", "storage", "scripting", "alarms"],
+  "host_permissions": ["*://*.instagram.com/*", "*://*.tiktok.com/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["*://*/*"],
+  "browser_specific_settings": { "gecko": { "id": "gato-de-mesa-foco@devrafaelsoares", "strict_min_version": "121.0" } }
+}

@@ -1,0 +1,35 @@
+/* A terminal staged by the cat: each system gets the look its people know */
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+body { padding: 10px; font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace; }
+.win { height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: var(--bg); color: var(--fg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .08);
+  animation: open 220ms cubic-bezier(.2, 1.2, .4, 1) both; transform-origin: 80% 100%; }
+body.leaving .win { animation: close 200ms ease-in both; }
+@keyframes open { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+@keyframes close { to { opacity: 0; transform: translateY(10px) scale(.96); } }
+header { height: 34px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bar); color: var(--bar-fg); font: 12.5px system-ui, sans-serif; }
+.title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lights, .ctrls { display: none; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.ctrls i { font-style: normal; width: 30px; text-align: center; opacity: .8; }
+.screen { flex: 1; padding: 12px 14px; white-space: pre-wrap; word-break: break-all; font: inherit; }
+.prompt { color: var(--prompt); }
+.ok { color: var(--ok); }
+.dim { color: var(--dim); }
+.warn { color: #ff6b6b; }
+.cursor { display: inline-block; width: .6em; height: 1.15em; vertical-align: -.2em; background: var(--fg); animation: blink 1s steps(1) infinite; }
+.typing .cursor { animation: none; }
+@keyframes blink { 50% { opacity: 0; } }
+
+body[data-os="windows"] { --bg: #0c0c0c; --fg: #cccccc; --bar: #1f1f1f; --bar-fg: #e6e6e6; --prompt: #cccccc; --ok: #13a10e; --dim: #767676; }
+body[data-os="windows"] .win { border-radius: 8px; }
+body[data-os="windows"] .ctrls { display: flex; }
+body[data-os="mac"] { --bg: #1e1e1e; --fg: #e6e6e6; --bar: #2d2d2d; --bar-fg: #b9b9b9; --prompt: #e6e6e6; --ok: #5ad25a; --dim: #8a8a8a; }
+body[data-os="mac"] .lights { display: flex; }
+body[data-os="mac"] .title { text-align: center; padding-right: 52px; }
+body[data-os="linux"] { --bg: #300a24; --fg: #eeeeec; --bar: #2b2b2b; --bar-fg: #dddddd; --prompt: #8ae234; --ok: #8ae234; --dim: #a28aa0; }
+body[data-os="linux"] .title { text-align: center; font-weight: 600; }
+body[data-os="linux"] .ctrls { display: flex; }
+@media (prefers-reduced-motion: reduce) { .win, body.leaving .win, .cursor { animation: none; } }

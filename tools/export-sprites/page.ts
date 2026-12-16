@@ -5,7 +5,7 @@ import { PRESET_SKINS } from "../../src/domain/catalog";
 import { labelForScanCode } from "../../src/domain/keyboard";
 import { CatView } from "../../src/renderer/catView";
 
-const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null };
+const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, keyOf: { left: null, right: null }, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null, scolding: false, stern: false, fretting: false, proud: false, celebrating: false, onBreak: false, hunt: null, pointer: null, drowsy: 0 };
 
 /** Where the paw is parked while it is photographed, so it lands on the canvas */
 export const PAW_PARK = { x: 100, y: 100 };

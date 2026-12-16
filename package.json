@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "dist": "npm run build && electron-builder",
     "sprites": "esbuild tools/export-sprites/page.ts --bundle --format=iife --outfile=tools/export-sprites/page.js && electron tools/export-sprites/main.cjs",
-    "web": "esbuild src/web/main.ts --bundle --minify --format=iife --target=es2020 --outfile=site/app.js && cp static/web/index.html static/cat.css site/"
+    "web": "esbuild src/web/main.ts --bundle --minify --format=iife --target=es2020 --outfile=site/app.js && cp static/web/index.html static/cat.css static/panel.css site/ && node tools/stamp-web.cjs"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -57,5 +57,8 @@
       "createDesktopShortcut": true,
       "shortcutName": "Gato de Mesa"
     }
+  },
+  "dependencies": {
+    "dbus-next": "^0.10.2"
   }
 }
