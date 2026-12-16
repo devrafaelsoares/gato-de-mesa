@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell, systemPreferences } from "electron";
+import { execFile } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { InputRelay } from "../application/inputRelay";
@@ -124,7 +125,31 @@ let extensionSeen = 0;
 const studyActive = () =>
     settings.studyUntil !== null && (settings.studyUntil === 0 || settings.studyUntil > Date.now());
 // study mode without the extension: the app reads the browsers' open tabs itself
-const closeTab = tabCloser();
+const closeTab = tabCloser(process.platform, process.env, () => void tellAutomation());
+/** macOS asks only once whether the cat may control the browser; after a "no" it stays quiet */
+let toldAutomation = 0;
+async function tellAutomation(): Promise<void> {
+    if (Date.now() - toldAutomation < 10 * 60_000) return;
+    toldAutomation = Date.now();
+    app.focus({ steal: true });
+    const { response } = await dialog.showMessageBox({
+        type: "info",
+        message: "O Mac não deixou o gato fechar a aba",
+        detail:
+            "Para o modo estudo fechar as abas, o gato precisa de permissão para controlar o navegador.\n\n" +
+            "Clique em Perguntar de novo: na próxima aba bloqueada o Mac mostra o pedido, e aí é só clicar em OK. " +
+            "Ou ligue o navegador embaixo do Gato de Mesa em Ajustes do Sistema, Privacidade e Segurança, Automação.",
+        buttons: ["Perguntar de novo", "Abrir Automação", "Depois"],
+        defaultId: 0,
+        cancelId: 2,
+    });
+    if (response === 0) {
+        // forgets the earlier "no" for this app only, so the system asks again next time
+        execFile("tccutil", ["reset", "AppleEvents", "dev.soares.gatodemesa"], () => {});
+        toldAutomation = 0;
+    }
+    if (response === 1) void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation");
+}
 const NAG_EVERY_MS = 25_000;
 let lastNag = 0;
 // on Wayland, with the user's permission, the cat presses Ctrl+W itself through the system

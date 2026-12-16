@@ -14,6 +14,25 @@ export const isBrowser = (name: string) => {
  *  (x.com must not take netflix.com or dropbox.com with it) */
 export const appleScriptTabFilter = (domain: string) => `(URL contains "://${domain}/" or URL contains ".${domain}/")`;
 
+/** Browsers on macOS that let another app close their tabs through AppleScript */
+export const MAC_BROWSERS = ["Google Chrome", "Brave Browser", "Microsoft Edge", "Chromium", "Vivaldi", "Safari"];
+
+/**
+ * The AppleScript that closes a site's tabs in every running browser, one line per -e.
+ * Window by window: in "every tab of every window whose ..." the filter binds to the windows, which have
+ * no URL, so it matched nothing and closed nothing, without any error.
+ */
+export const macCloseScript = (domain: string): string[] =>
+  MAC_BROWSERS.flatMap((app) => [
+    `if application "${app}" is running then`,
+    `tell application "${app}"`,
+    "repeat with w in windows",
+    `close (every tab of w whose ${appleScriptTabFilter(domain)})`,
+    "end repeat",
+    "end tell",
+    "end if",
+  ]);
+
 /**
  * How this system lets the app close a tab, or null where it can't:
  * - macOS: AppleScript closes exactly the tabs on that site, in Chrome-like browsers and Safari;
@@ -21,13 +40,19 @@ export const appleScriptTabFilter = (domain: string) => `(URL contains "://${dom
  *   also checks that the blocked tab is the one in front of it: the keys never go to another app.
  * - Wayland (GNOME and others): apps may not touch other apps' windows, so no.
  * Domains come from the user's own list, normalized to [a-z0-9.-]: nothing else ever reaches a command.
+ * notAllowed is called on macOS when the system refuses to let the cat control the browser (Automation).
  */
-export function tabCloser(platform = process.platform, env = process.env): ((site: Target) => void) | null {
+export function tabCloser(
+  platform = process.platform,
+  env = process.env,
+  notAllowed: () => void = () => {},
+): ((site: Target) => void) | null {
   if (platform === "darwin") {
     return (site) => {
-      const lines = ["Google Chrome", "Brave Browser", "Microsoft Edge", "Chromium", "Vivaldi", "Safari"].map((app) =>
-        `if application "${app}" is running then tell application "${app}" to close (every tab of every window whose ${appleScriptTabFilter(site.domain)})`);
-      execFile("osascript", lines.flatMap((l) => ["-e", l]), () => {});
+      const lines = macCloseScript(site.domain);
+      execFile("osascript", lines.flatMap((l) => ["-e", l]), (err, _out, stderr) => {
+        if (err && automationRefused(String(stderr))) notAllowed();
+      });
     };
   }
   if (platform === "win32") {
@@ -48,6 +73,10 @@ export function tabCloser(platform = process.platform, env = process.env): ((sit
   }
   return null;
 }
+
+/** osascript's error when macOS does not let this app send Apple Events to the browser (-1743), or
+ *  when the browser itself has "Allow JavaScript from Apple Events"-style control turned off (-1744) */
+export const automationRefused = (stderr: string) => /-174[34]\b|not authori[sz]ed|não (tem )?autoriza/i.test(stderr);
 
 const CHECK_EVERY_MS = 2000;
 
