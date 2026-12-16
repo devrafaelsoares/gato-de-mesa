@@ -21,6 +21,8 @@ enum class Hunt { Off, Stalk, Wiggle, Pounce, Caught, Missed };
 
 /** How long a caught cursor stays in the paws (a key press lets it go at once) */
 constexpr double HOLD_MS = 3500;
+/** Now and then, while it is quiet, it licks a paw: at random, every 25 to 70 s, never while busy or nodding off */
+constexpr double GROOM_MS = 3400;
 
 struct Gaze { double x = 0, y = 0; };
 
@@ -71,6 +73,8 @@ struct Pose {
   bool celebrating = false;
   /** On a study break, with a mug of coffee */
   bool onBreak = false;
+  /** Licking one paw now and then while things are quiet */
+  std::optional<Paw> grooming;
 };
 
 /** A label to pop up: from the paw that typed, from the mouse, or said over the head */
@@ -147,6 +151,8 @@ class CatBrain {
   double fretUntil_ = 0;
   int typedSinceEnter_ = 0;
   double proudUntil_ = 0, celebrateUntil_ = 0, breakUntil_ = 0;
+  double nextGroom_ = 0, groomUntil_ = 0;
+  Paw groomPaw_ = Paw::Left;
 };
 
 /** Unit-length (at most) direction from the cat's head to the pointer */

@@ -38,6 +38,8 @@ class X11Window : public CatWindow {
   void present(const Image& frame) override;
   void showPanel(const Image& frame, int x, int y) override;
   void hidePanel() override;
+  void showOverlay(const Image& frame, int x, int y) override;
+  void hideOverlay() override;
   double uiScale() override;
   std::optional<Point> cursor() override;
   void holdPointer(bool hold) override;
@@ -76,6 +78,11 @@ class X11Window : public CatWindow {
   bool panelGrabbed_ = false;
   double panelLeftAt_ = -1;
   bool panelPressed_ = false;
+
+  // the hacker terminal's window
+  Window overlay_ = 0;
+  XImage* overlayImage_ = nullptr;
+  int overlayW_ = 0, overlayH_ = 0, overlayX_ = 0, overlayY_ = 0;
 };
 
 }  // namespace gato

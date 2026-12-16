@@ -293,6 +293,15 @@ const ALMOND = {
   R: "M-9 0 A9 9 0 1 0 9 0 A9 9 0 1 0 -9 0 Z",
 };
 
+/** Cross: the upper lid comes down slanted, low by the nose and high at the outer corner */
+const ANGRY_LID = { outer: -6.2, inner: 0.2 };
+const angryLid = (side: "L" | "R") => {
+  // the left eye's inner corner is on its right (+x), the right eye's on its left
+  const s = side === "L" ? 1 : -1;
+  const o = ANGRY_LID.outer, n = ANGRY_LID.inner;
+  return { fill: `M${-12 * s} -24 L${12 * s} -24 L${12 * s} ${n} Q0 ${(o + n) / 2 - 1.2} ${-12 * s} ${o} Z`, edge: `M${11 * s} ${n - 0.3} Q0 ${(o + n) / 2 - 1.5} ${-11 * s} ${o - 0.3}` };
+};
+
 const eye = (x: number, side: "L" | "R") => `
   <g class="eye eye-${side}" transform="translate(${x} 70) scale(1.15)">
     <defs><clipPath id="eye-clip-${side}"><path d="${ALMOND[side]}"/></clipPath></defs>
@@ -300,7 +309,8 @@ const eye = (x: number, side: "L" | "R") => `
       <path d="${ALMOND[side]}" fill="var(--eye${side})"/>
       <g clip-path="url(#eye-clip-${side})"><g class="pupil"><circle r="5.6" fill="#111"/></g>
         <circle class="glint" cx="-3.2" cy="-3.6" r="1.7" fill="#fff" opacity=".9"/><circle class="glint" cx="2.6" cy="2.4" r=".8" fill="#fff" opacity=".55"/>
-        <g class="eyelid"><path d="M-12 -24 H12 V-12.5 Q0 -8 -12 -12.5 Z" fill="var(--body)"/><path d="M-11 -12.2 Q0 -7.6 11 -12.2" fill="none" stroke="var(--lid)" stroke-width="1.5" stroke-linecap="round"/></g></g>
+        <g class="eyelid"><path d="M-12 -24 H12 V-12.5 Q0 -8 -12 -12.5 Z" fill="var(--body)"/><path d="M-11 -12.2 Q0 -7.6 11 -12.2" fill="none" stroke="var(--lid)" stroke-width="1.5" stroke-linecap="round"/></g>
+        <g class="angry-lid"><path d="${angryLid(side).fill}" fill="var(--body)"/><path d="${angryLid(side).edge}" fill="none" stroke="var(--lid)" stroke-width="1.6" stroke-linecap="round"/></g></g>
     </g>
     <path class="eye-line" d="M-8 0 Q0 6 8 0 M${side === "L" ? "7 1 L10 -1.5" : "-7 1 L-10 -1.5"}" stroke="var(--lid)"/>
     <path class="eye-happy" d="M-7.5 3 Q0 -5 7.5 3" stroke="var(--lid)"/>
@@ -411,9 +421,8 @@ const TEMPLATE = `
         <path class="shade-head" d="${HEAD}" fill="url(#head-shade)"/>
       </g></g>
       <g class="face-shift">${eye(78, "L")}${eye(122, "R")}
-      <g class="brows" fill="var(--lid)"><path class="brow brow-l" d="M64.5 55.6 Q77 54.2 89.4 61.2 Q90 63.6 87.8 64.2 Q76.5 58.8 65.2 58.4 Q63.6 57.2 64.5 55.6 Z"/><path class="brow brow-r" d="M135.5 55.6 Q123 54.2 110.6 61.2 Q110 63.6 112.2 64.2 Q123.5 58.8 134.8 58.4 Q136.4 57.2 135.5 55.6 Z"/></g>
       <ellipse class="lick-tongue" cx="100" cy="94" rx="2.2" ry="1.8" fill="#e8798a" stroke="var(--mouth)" stroke-width=".5"/>
-      <path class="mouth-flat" d="M94.5 93 Q100 91.6 105.5 93" stroke="var(--mouth)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path class="mouth-flat" d="M95.2 94.6 Q97.6 91.4 100 92.4 Q102.4 91.4 104.8 94.6" stroke="var(--mouth)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
       <path class="nose" d="M96 84 L104 84 L100 89 Z" fill="var(--nose)"/>
       <path class="mouth" d="M100 89 Q96 94 92 92 M100 89 Q104 94 108 92" stroke="var(--mouth)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
       <ellipse class="yawn" cx="100" cy="94" rx="4.5" ry="5.5" fill="#5a2630" stroke="var(--mouth)" stroke-width=".8"/>
@@ -604,11 +613,12 @@ export class CatView {
     this.set("fretting", String(pose.fretting));
     this.set("celebrating", String(pose.celebrating));
     this.set("break", String(pose.onBreak));
+    this.set("grooming", pose.grooming && !REDUCED_MOTION.matches ? pose.grooming : "none");
     this.set("button", pose.button ?? "none");
     // while typing the eyes and head follow the paw down to the key
     const typing = this.typedX !== null && performance.now() < this.typedUntil && !pose.scolding && !pose.stern && !this.dragging;
     // indignant, it types without looking down: it stares at you
-    const want = pose.hunt === "caught" ? { x: this.huntDir * 0.45, y: 0.95 } : pose.hunt === "missed" && performance.now() - this.huntAt > 300 ? { x: -this.huntDir * 0.25, y: 0.55 } : pose.stern ? { x: 0, y: -0.1 } : typing ? { x: Math.max(-1, Math.min(1, (this.typedX! - PIVOT.x) / 60)), y: 0.9 } : pose.gaze;
+    const want = pose.hunt === "caught" ? { x: this.huntDir * 0.45, y: 0.95 } : pose.hunt === "missed" && performance.now() - this.huntAt > 300 ? { x: -this.huntDir * 0.25, y: 0.55 } : pose.stern ? { x: 0, y: -0.1 } : pose.grooming && !REDUCED_MOTION.matches ? { x: pose.grooming === "left" ? 0.3 : -0.3, y: 0.6 } : typing ? { x: Math.max(-1, Math.min(1, (this.typedX! - PIVOT.x) / 60)), y: 0.9 } : pose.gaze;
     this.look = approach(this.look, want, typing ? 0.35 : 0.2);
     const { x, y } = this.look;
     // drowsy: heavy lids, and past halfway the head nods off slowly and jerks back awake
@@ -749,6 +759,8 @@ export class CatView {
   private dragging = false;
 
   /** Picked up: paws dangle, feet hang, a startled face; put down: a little landing bounce */
+  private landingTimer: ReturnType<typeof setTimeout> | undefined;
+
   setDragging(on: boolean): void {
     if (this.dragging === on) return;
     this.dragging = on;
@@ -757,6 +769,9 @@ export class CatView {
     this.svg.classList.remove("landing");
     void this.svg.getBoundingClientRect();
     this.svg.classList.add("landing");
+    // the landing replaces the breathing animation: once it is over, the cat breathes again
+    clearTimeout(this.landingTimer);
+    this.landingTimer = setTimeout(() => this.svg.classList.remove("landing"), 400);
   }
 
   /**
@@ -896,6 +911,10 @@ export class CatView {
       return { x: s.x + (paw === "left" ? 4 : -4) + sway, y: s.y + 50 };
     }
     if (pose.hunt && !REDUCED_MOTION.matches) return this.huntPaw(paw, pose);
+    // grooming: the paw comes up to the mouth and bobs with each lick
+    if (pose.grooming === paw && !REDUCED_MOTION.matches) {
+      return this.toWorld({ x: paw === "left" ? 111 : 89, y: 89 + Math.sin(performance.now() / 120) * 1.8 });
+    }
     if (paw === "right" && (pose.right === "mouse" || pose.right === "click")) {
       // fingers move onto the button being pressed; the wheel gets a rolling nudge
       const press = pose.button === "left" ? { x: 3.5, y: 3 }

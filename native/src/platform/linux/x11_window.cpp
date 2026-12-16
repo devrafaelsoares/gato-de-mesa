@@ -1,6 +1,7 @@
 #include "x11_window.hpp"
 
 #include <X11/Xatom.h>
+#include <X11/extensions/shape.h>
 #include <X11/keysym.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
@@ -118,6 +119,7 @@ X11Window::~X11Window() {
   if (dpy_) holdPointer(false);
   if (dpy_ && blankCursor_) XFreeCursor(dpy_, blankCursor_);
   if (dpy_) hidePanel();
+  if (dpy_) hideOverlay();
   destroyImage();
   if (dpy_) {
     if (gc_) XFreeGC(dpy_, gc_);
@@ -280,6 +282,44 @@ void X11Window::hidePanel() {
   panel_ = 0;
   if (panelImage_) XDestroyImage(panelImage_);
   panelImage_ = nullptr;
+  XFlush(dpy_);
+}
+
+void X11Window::showOverlay(const Image& frame, int x, int y) {
+  if (!overlay_) {
+    XSetWindowAttributes a{};
+    a.colormap = cmap_;
+    a.border_pixel = 0;
+    a.background_pixel = 0;
+    a.override_redirect = True;
+    a.event_mask = ExposureMask;
+    overlay_ = XCreateWindow(dpy_, root_, x, y, frame.w, frame.h, 0, 32, InputOutput, visual_,
+                             CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWEventMask, &a);
+    const Atom type = atom(dpy_, "_NET_WM_WINDOW_TYPE_NOTIFICATION");
+    XChangeProperty(dpy_, overlay_, atom(dpy_, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*>(&type), 1);
+    // an empty input shape: clicks fall through to whatever is below
+    XShapeCombineRectangles(dpy_, overlay_, ShapeInput, 0, 0, nullptr, 0, ShapeSet, Unsorted);
+    XMapRaised(dpy_, overlay_);
+    overlayW_ = frame.w, overlayH_ = frame.h, overlayX_ = x, overlayY_ = y;
+  } else if (frame.w != overlayW_ || frame.h != overlayH_ || x != overlayX_ || y != overlayY_) {
+    overlayW_ = frame.w, overlayH_ = frame.h, overlayX_ = x, overlayY_ = y;
+    XMoveResizeWindow(dpy_, overlay_, x, y, frame.w, frame.h);
+  }
+  if (!overlayImage_ || overlayImage_->width != frame.w || overlayImage_->height != frame.h) {
+    if (overlayImage_) XDestroyImage(overlayImage_);
+    overlayImage_ = plainImage(dpy_, visual_, frame.w, frame.h);
+  }
+  copyInto(overlayImage_, frame);
+  XPutImage(dpy_, overlay_, gc_, overlayImage_, 0, 0, 0, 0, frame.w, frame.h);
+  XFlush(dpy_);
+}
+
+void X11Window::hideOverlay() {
+  if (!overlay_) return;
+  XDestroyWindow(dpy_, overlay_);
+  overlay_ = 0;
+  if (overlayImage_) XDestroyImage(overlayImage_);
+  overlayImage_ = nullptr;
   XFlush(dpy_);
 }
 

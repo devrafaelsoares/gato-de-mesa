@@ -3,7 +3,7 @@ import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { InputRelay } from "../application/inputRelay";
 import type { InputSource, Rect } from "../application/ports";
-import { allSkins, ASPECT, DEFAULT_DEVICES, resolveSkin, SIZES } from "../domain/catalog";
+import { allSkins, ASPECT, DEFAULT_DEVICES, DEFAULT_SETTINGS, resolveSkin, SIZES } from "../domain/catalog";
 import type { CatInput, CatView, Devices, Settings, Skin } from "../domain/types";
 import { FocusBridge } from "../infrastructure/focusBridge";
 import { HackerTerminal } from "./hackerTerminal";
@@ -35,8 +35,15 @@ if (process.platform === "linux") {
     app.commandLine.appendSwitch("enable-transparent-visuals");
 }
 
-// One cat at a time: a second launch just quits
+// One cat at a time: a second launch calls the running cat back to the monitor the pointer is on
 if (!app.requestSingleInstanceLock()) app.quit();
+app.on("second-instance", () => {
+    if (!cat || cat.isDestroyed()) return;
+    const at = homeSpot();
+    cat.setPosition(at.x, at.y);
+    cat.showInactive();
+    update({ position: at });
+});
 
 const STATIC = join(__dirname, "..", "static");
 const store = new JsonSettingsStore(join(app.getPath("userData"), "settings.json"));
@@ -50,7 +57,11 @@ function sanitize(loaded: Settings): Settings {
               .map((d) => (typeof d === "string" ? normalizeDomain(d) : null))
               .filter((d): d is string => d !== null)
         : [...DEFAULT_BLOCKED];
-    return { ...loaded, blockedSites: [...new Set(list)].slice(0, MAX_BLOCKED) };
+    // a value typed by hand that the app does not know falls back to the default instead of breaking the start
+    const size = typeof loaded.size === "string" && Object.hasOwn(SIZES, loaded.size) ? loaded.size : DEFAULT_SETTINGS.size;
+    const position =
+        loaded.position && Number.isFinite(loaded.position.x) && Number.isFinite(loaded.position.y) ? loaded.position : undefined;
+    return { ...loaded, size, position, blockedSites: [...new Set(list)].slice(0, MAX_BLOCKED) };
 }
 let cat: BrowserWindow;
 let editor: BrowserWindow | null = null;
@@ -123,17 +134,37 @@ const portal = new KeyboardPortal();
 const FRONT_FRESH_MS = 30_000;
 /** One of the cat's own windows has the keyboard: a Ctrl+W now would land on the cat, not the browser */
 const catHasFocus = () => BrowserWindow.getFocusedWindow() !== null;
-const siteInFront = (site: Target) => {
+/** A blocked site on the tab in front of a browser the user touched in the last seconds */
+const blockedInFront = (): Target | undefined => {
     try {
-        return browserSessions().some(
-            (s) =>
-                s.front !== null &&
-                matchUrl(s.front, settings.blockedSites)?.domain === site.domain &&
-                Date.now() - s.writtenAt < FRONT_FRESH_MS,
-        );
+        for (const s of browserSessions()) {
+            if (s.front === null || Date.now() - s.writtenAt >= FRONT_FRESH_MS) continue;
+            const t = matchUrl(s.front, settings.blockedSites);
+            if (t) return t;
+        }
+    } catch { /* being written */ }
+    return undefined;
+};
+const siteInFront = (site: Target) => blockedInFront()?.domain === site.domain;
+/**
+ * The browser writes a closed tab down a few seconds late: until it has, the tab just closed still
+ * reads as open (and in front), and the cat would start a show for a tab that is gone
+ */
+const CLOSE_SETTLES_MS = 8000;
+let pressedAt = 0;
+const browserCaughtUp = () => {
+    try {
+        return browserSessions().some((s) => s.writtenAt > pressedAt);
     } catch {
         return false;
     }
+};
+/** Right before pressing: whatever blocked site is in front now (the user may have switched to another blocked tab) */
+const pressCtrlW = (press: () => void) => {
+    if (!blockedInFront() || catHasFocus()) return;
+    press();
+    pressedAt = Date.now();
+    countClosed();
 };
 const study = new StudyWatcher(
     () => settings.blockedSites,
@@ -141,6 +172,7 @@ const study = new StudyWatcher(
         if (!cat || cat.isDestroyed() || settings.privacy || hacker.busy) return;
         // the extension is installed: it closes the tab itself and starts the show through the bridge
         if (Date.now() - extensionSeen < 75_000) return;
+        if (Date.now() - pressedAt < CLOSE_SETTLES_MS && !browserCaughtUp()) return;
         const front = sites.find(siteInFront);
         // a social tab just came to the front and the cat can close it: act right away;
         // otherwise (open in the back, or no way to close it) only nag now and then
@@ -151,19 +183,16 @@ const study = new StudyWatcher(
         if (!canActNow && Date.now() - lastNag < NAG_EVERY_MS) return;
         lastNag = Date.now();
         const site = front ?? sites[0];
-        if (closeTab)
-            return void hacker.play(cat, site, "keyboard", () => {
-                closeTab(site);
-                countClosed();
-            });
+        // Ctrl+W lands on whatever is in front: only with the blocked tab in front of a browser and the
+        // keyboard not on the cat, checked again right before pressing
+        if (closeTab) {
+            if (!siteInFront(site) || catHasFocus()) return void hacker.play(cat, site, "front");
+            return void hacker.play(cat, site, "keyboard", () => pressCtrlW(() => closeTab(blockedInFront() ?? site)));
+        }
         if (usePortal && portal.ready) {
             if (!siteInFront(site) || catHasFocus()) return void hacker.play(cat, site, "front");
             // checked again right before pressing: the tab must still be in front and the keyboard not on the cat
-            return void hacker.play(cat, site, "keyboard", () => {
-                if (siteInFront(site) && !catHasFocus()) {
-                    portal.closeTabInFront().then(countClosed, () => {});
-                }
-            });
+            return void hacker.play(cat, site, "keyboard", () => pressCtrlW(() => void portal.closeTabInFront().catch(() => {})));
         }
         hacker.play(cat, site, "system");
     },
@@ -318,15 +347,36 @@ function desktop(): Rect {
     };
 }
 
-function createCat(): void {
-    // Born on the monitor the user is looking at (where the pointer is)
+/**
+ * The saved place, if the cat would still be seen there: a monitor that was unplugged would leave it
+ * off screen, and with no taskbar button it could then be neither reached nor closed
+ */
+function onScreen(p: { x: number; y: number } | undefined): { x: number; y: number } | null {
+    if (!p) return null;
+    const { width, height } = catSize();
+    const cx = p.x + width / 2, cy = p.y + height / 2;
+    return screen
+        .getAllDisplays()
+        .some(({ workArea: a }) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height)
+        ? p
+        : null;
+}
+
+/** Bottom-right of the monitor the user is looking at (where the pointer is) */
+function homeSpot(): { x: number; y: number } {
     const work = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const { width, height } = catSize();
+    return { x: work.x + work.width - width - 40, y: work.y + work.height - height - 20 };
+}
+
+function createCat(): void {
+    const { width, height } = catSize();
+    const at = onScreen(settings.position) ?? homeSpot();
     cat = new BrowserWindow({
         width,
         height,
-        x: settings.position?.x ?? work.x + work.width - width - 40,
-        y: settings.position?.y ?? work.y + work.height - height - 20,
+        x: at.x,
+        y: at.y,
         transparent: true,
         frame: false,
         resizable: false,
@@ -524,7 +574,13 @@ function menuModel(): PanelModel {
         },
     };
 }
+/** A coat from the editor: hex colors, a known pattern and a short name, or nothing is saved */
+const HEX = /^#[0-9a-f]{6}$/i;
+const validSkin = (k: Skin) =>
+    typeof k?.id === "string" && /^custom-[a-z0-9-]{1,40}$/.test(k.id) && typeof k.name === "string" && k.name.length <= 40 &&
+    [k.body, k.belly, k.accent, k.accent2, k.eyeLeft, k.eyeRight, k.nose].every((c) => typeof c === "string" && HEX.test(c));
 ipcMain.handle("skin:save", (_e, skin: Skin) => {
+    if (!validSkin(skin)) return;
     const others = settings.customSkins.filter((s) => s.id !== skin.id);
     update({ customSkins: [...others, skin], skinId: skin.id });
 });

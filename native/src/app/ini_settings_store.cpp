@@ -62,6 +62,8 @@ Settings IniSettingsStore::load() {
       else if (key == "breakUntil") s.breakUntil = std::stod(value);
       else if (key == "closedDay") s.closedDay = value.substr(0, 10);
       else if (key == "closedCount") s.closedCount = std::max(0, std::stoi(value));
+      else if (key == "keyControl") s.keyControl = value == "granted" ? KeyControl::Granted : value == "denied" ? KeyControl::Denied : KeyControl::Ask;
+      else if (key == "keyToken" && value.size() < 256 && value.find_first_of("\r\n") == std::string::npos) s.keyToken = value;
       else if (key == "x") x = std::stoi(value);
       else if (key == "y") y = std::stoi(value);
     } catch (...) {
@@ -84,6 +86,8 @@ void IniSettingsStore::save(const Settings& s) {
       << "\npointerGrab=" << (s.pointerGrab ? 1 : 0) << "\nfocusGuard=" << (s.focusGuard ? 1 : 0) << "\nblockedSites=";
   for (size_t i = 0; i < s.blockedSites.size(); i++) out << (i ? "," : "") << s.blockedSites[i];
   out << "\nclosedDay=" << s.closedDay << "\nclosedCount=" << s.closedCount << "\n";
+  out << "keyControl=" << (s.keyControl == KeyControl::Granted ? "granted" : s.keyControl == KeyControl::Denied ? "denied" : "ask") << "\n";
+  if (!s.keyToken.empty()) out << "keyToken=" << s.keyToken << "\n";
   out.precision(17);
   if (s.studyUntil) out << "studyUntil=" << *s.studyUntil << "\n";
   if (s.studyLength) out << "studyLength=" << *s.studyLength << "\n";

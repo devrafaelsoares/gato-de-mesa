@@ -4,7 +4,10 @@ import { isDistraction, type Distraction } from "../domain/focus";
 /** Fixed, documented port: the browser extension posts here */
 export const FOCUS_BRIDGE_PORT = 47613;
 const MAX_BODY = 2048;
-const EXTENSION_ORIGIN = /^(chrome-extension|moz-extension|extension):\/\/[a-z0-9-]+$/i;
+/** The app's own extension: Chromium browsers get its fixed id (from the "key" in extension/manifest.json); Firefox
+ *  gives every install a random uuid, so there any extension origin is accepted */
+export const EXTENSION_ID = "cogdacoicpidgfbanmmamignnbbndlce";
+export const EXTENSION_ORIGIN = new RegExp(`^(chrome-extension://${EXTENSION_ID}|moz-extension://[a-f0-9-]+)$`, "i");
 
 /**
  * Tiny local endpoint for the browser extension's focus guard. Listens on

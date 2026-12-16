@@ -165,6 +165,7 @@ EarPose earPose(int i, const Pose& p, bool twitch, bool dragging) {
   if (p.hunt == Hunt::Pounce) e = {14 * s, 0, 0.82};
   if (p.hunt == Hunt::Caught) e = {-3 * s, 0, 1};
   if (p.hunt == Hunt::Missed) e = {16 * s, 0, 0.86};
+  if (p.grooming) e = {5 * s, 0, 1};  // grooming: ears relaxed a little to the side
   return e;
 }
 
@@ -332,6 +333,8 @@ Pt CatRenderer::pawTarget(Paw paw, const Pose& pose, double now) const {
     return {s.x + (paw == Paw::Left ? 4 : -4) + sway, s.y + 50};
   }
   if (pose.hunt != Hunt::Off) return huntPaw(paw, pose, now);
+  // grooming: the paw comes up to the mouth and bobs with each lick
+  if (pose.grooming == paw) return toWorld({paw == Paw::Left ? 111.0 : 89.0, 89 + std::sin(now / 120) * 1.8});
   if (paw == Paw::Right && (pose.right == RightPaw::Mouse || pose.right == RightPaw::Click)) {
     // fingers move onto the button being pressed; the wheel gets a rolling nudge
     Pt press{0, 0};
@@ -849,6 +852,18 @@ void CatRenderer::drawEye(Image& frame, const Mat& faceShift, bool left, const P
     Path lidLine;
     lidLine.moveTo(-11, -12.2).quadTo(0, -7.6, 11, -12.2);
     strokeContours(frame, lidLine, 1.5, lid, premul(lidColor_, a), &clip);
+    // cross: the upper lid comes down slanted, low by the nose and high at the outer corner; it drops in and overshoots
+    if (const double k = angry_.value(now); k > 0.003) {
+      const double s = left ? 1 : -1;  // the left eye's inner corner is on its right
+      constexpr double outer = -6.2, innerY = 0.2, mid = (outer + innerY) / 2;
+      const Mat drop = open * Mat::translate(0, (1 - k) * -15);
+      Path angry;
+      angry.moveTo(-12 * s, -24).lineTo(12 * s, -24).lineTo(12 * s, innerY).quadTo(0, mid - 1.2, -12 * s, outer);
+      fillUnits(frame, angry, drop, premul(skin_.body, a), &clip);
+      Path edge;
+      edge.moveTo(11 * s, innerY - 0.3).quadTo(0, mid - 1.5, -11 * s, outer - 0.3);
+      strokeContours(frame, edge, 1.6, drop, premul(lidColor_, a), &clip);
+    }
   }
   const Mat sprites = faceShift * INNER_INV;
   const char* side = left ? "L" : "R";
@@ -938,6 +953,7 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   const int steps = std::clamp(static_cast<int>(std::lround((now - from) / FRAME_MS)), 1, 30);
   for (int k = 1; k <= steps; k++) step(pose, from + (now - from) * k / steps, k == 1);
   lastStep_ = now;
+  if (pose.grooming) groomedAt_ = now;
 
   // where the eyes look: at the prize, sheepishly away after a miss, at you when stern, down at the keys while typing
   const bool typing = typedX_ && now < typedUntil_ && !pose.scolding && !pose.stern && !dragging_;
@@ -946,6 +962,7 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   if (pose.hunt == Hunt::Caught) want = {huntDir_ * 0.45, 0.95};
   else if (pose.hunt == Hunt::Missed && since > 300) want = {-huntDir_ * 0.25, 0.55};
   else if (pose.stern) want = {0, -0.1};
+  else if (pose.grooming) want = {*pose.grooming == Paw::Left ? 0.3 : -0.3, 0.6};
   else if (typing) want = {std::clamp((*typedX_ - PIVOT.x) / 60, -1.0, 1.0), 0.9};
   for (int k = 0; k < steps; k++) {
     const double kk = typing ? 0.35 : 0.2;
@@ -988,7 +1005,8 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   if (shut) ey = 0.05;
   if (dragging_) ex = ey = 1.12;
   if (pose.scolding) { ex = 1; ey = 0.58; }
-  if (pose.stern) { ex = 1; ey = 0.6; }
+  // stern: round eyes, the slanted lids do the frowning
+  if (pose.stern) { ex = 1; ey = 1; }
   if (pose.fretting) { ex = 1; ey = 0.82; }
   const double eyeDur = pose.stern ? 220 : shut ? 70 : 130;
   const Ease eyeEase = pose.stern ? STERN_EASE : shut ? EASE_IN : LID_EASE;
@@ -1000,10 +1018,8 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
     eyeLine_[i].go(pose.eyes == Eyes::Closed || winked ? 1 : 0, now, 90);
     eyeHappy_[i].go(pose.eyes == Eyes::Happy ? 1 : 0, now, 90);
   }
-  // stern: brows pulled down and in, a flat mouth
-  browOpacity_.go(pose.stern ? 1 : 0, now, 120);
-  browY_.go(pose.stern ? 0 : -4, now, 240, BROW_EASE);
-  browRot_.go(pose.stern ? 4 : 0, now, 240, BROW_EASE);
+  // stern: slanted lids drop in and overshoot, a pout
+  angry_.go(pose.stern ? 1 : 0, now, 240, BROW_EASE);
   mouthFlat_.go(pose.stern ? 1 : 0, now, 120);
   feetY_.go(dragging_ ? 5 : 0, now, 200);
   huntSink_.go(pose.hunting ? 1 : 0, now, 200, EASE_OUT);
@@ -1136,17 +1152,12 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   drawEye(frame, faceShift, true, pose, now);
   drawEye(frame, faceShift, false, pose, now);
   const Mat faceSprites = faceShift * INNER_INV;
-  // brows drop in and overshoot: "não é para ficar mexendo nisso"
-  if (const double a = browOpacity_.value(now); a > 0.003) {
-    const double by = browY_.value(now), br = browRot_.value(now);
-    sprite(frame, "brow-l", faceShift * Mat::around(86.04, 59.2, Mat::translate(0, by) * Mat::rotate(br)) * INNER_INV, static_cast<float>(a));
-    sprite(frame, "brow-r", faceShift * Mat::around(113.96, 59.2, Mat::translate(0, by) * Mat::rotate(-br)) * INNER_INV, static_cast<float>(a));
-  }
-  // missed: a casual lick, as if nothing happened
-  if (pose.hunt == Hunt::Missed) {
-    const double t = lick_.since("lick", now) - 300;
+  // missed: a casual lick, as if nothing happened; grooming: a few licks at the paw
+  if (pose.hunt == Hunt::Missed || pose.grooming) {
+    const bool grooming = pose.hunt != Hunt::Missed;
+    const double t = lick_.since(grooming ? "groom" : "lick", now) - (grooming ? 350 : 300);
     if (t >= 0) {
-      const double k = EASE_IN_OUT(loop(t, 190, true));
+      const double k = EASE_IN_OUT(loop(t, grooming ? 240 : 190, true));
       const Mat tongue = faceShift * Mat::around(100, 92, Mat::scale(1, lerp(0.3, 1, k)) * Mat::translate(0, 0.6 * k)) * INNER_INV;
       sprite(frame, "lick-tongue", tongue, static_cast<float>(k));
     }
@@ -1268,7 +1279,7 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   // how soon the next frame is needed: smooth while anything moves, slow while it rests
   const bool transitions = headX_.moving(now) || headY_.moving(now) || headTilt_.moving(now) || faceX_.moving(now) || pupilScale_.moving(now) ||
                            pupilX_.moving(now) || eyeScaleY_.moving(now) || eyeLine_[0].moving(now) || eyeHappy_[0].moving(now) ||
-                           browY_.moving(now) || ears_[0].rot.moving(now) || ears_[1].rot.moving(now) || feetY_.moving(now) ||
+                           angry_.moving(now) || ears_[0].rot.moving(now) || ears_[1].rot.moving(now) || feetY_.moving(now) ||
                            mugOpacity_.moving(now) || caughtOpacity_.moving(now) || !capMotion_.empty();
   const bool pawsMoving = lift_[0] > 0.1 || lift_[1] > 0.1;
   const bool springs = std::abs(headSpring_.a) + std::abs(hatSpring_.a) + std::abs(whiskerSpring_.a) + std::abs(mouseSpring_.a) > 0.05 ||
@@ -1276,7 +1287,7 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
   const bool settled = std::abs(look_.x - want.x) + std::abs(look_.y - want.y) < 0.01 && std::abs(dip_) < 0.05 &&
                        (pose.right == RightPaw::Mouse || (std::abs(lean_) < 0.05 && std::abs(slide_) < 0.05));
   const bool busy = enterK < 1 || dragging_ || now - landingAt_ < 380 || !bubbles_.empty() || pawsMoving || transitions || springs ||
-                    !settled || pose.excited || pose.hunting || pose.petting || pose.yawning || pose.slam || pose.scroll != 0 ||
+                    !settled || pose.excited || pose.hunting || pose.petting || pose.yawning || pose.grooming || now - groomedAt_ < 700 || pose.slam || pose.scroll != 0 ||
                     pose.left == LeftPaw::Key || pose.right == RightPaw::Key || pose.right == RightPaw::Click || pose.stern ||
                     pose.celebrating || pose.fretting || twitching;
   pace_ = busy ? Pace::Busy : pose.sleeping ? Pace::Asleep : Pace::Idle;

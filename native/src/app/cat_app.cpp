@@ -59,13 +59,27 @@ CatApp::CatApp(std::string assetDir, SettingsStore& store, InputSource& input, C
             const auto [w, h] = size();
             return Rect{p.x, p.y, static_cast<double>(w), static_cast<double>(h)};
           },
-          [this] { return window_.desktop(); }, [this](const CatInput& in) { onInput(in); },
+          [this] { return window_.desktop(); },
+          // while the show runs the cat does only its own thing: the user's keys and mouse don't reach it
+          [this](const CatInput& in) {
+            if (!hacker_.busy(now_)) onInput(in);
+          },
           [this](const Devices& d) {
             renderer_.showDevices(d);
             wake();
           }),
+      hacker_(assetDir, HackerTerminal::Host{[this](const CatInput& in) { onInput(in); }, window,
+                                             [this] {
+                                               const Point p = window_.position();
+                                               const auto [w, h] = size();
+                                               return Rect{p.x, p.y, static_cast<double>(w), static_cast<double>(h)};
+                                             }}),
       study_(Study::Host{[this]() -> const Settings& { return settings_; }, [this](const Settings& s) { apply(s); },
-                         [this](const CatInput& in) { onInput(in); }, assetDir}),
+                         [this](const CatInput& in) { onInput(in); }, assetDir,
+                         [this](const Target& site, CloseMode mode, std::function<void()> onClose) {
+                           return hacker_.play(site, mode, std::move(onClose), now_);
+                         },
+                         [this] { return hacker_.busy(now_); }, [this] { return panel_.isOpen() && panel_.wantsKeyboard(); }}),
       panel_(assetDir) {}
 
 std::pair<int, int> CatApp::size() const {
@@ -80,12 +94,13 @@ void CatApp::start(double nowMs) {
   renderer_.setup(resolveSkin(settings_), w);
   renderer_.setDesk(settings_.keyboardColor, settings_.mouseColor, settings_.greenScreen ? GREEN_SCREEN : 0);
   window_.resize(w, h);
-  if (settings_.position) {
+  // the saved place only if the cat would still be seen there: a monitor that was unplugged would leave it
+  // off screen, and with no taskbar button it could then be neither reached nor closed
+  if (settings_.position && window_.onScreen({settings_.position->first + w / 2.0, settings_.position->second + h / 2.0})) {
     window_.move(settings_.position->first, settings_.position->second);
   } else {
-    // born in the bottom-right corner of the monitor the user is looking at
-    const Rect work = window_.workArea(window_.cursor().value_or(Point{0, 0}));
-    window_.move(static_cast<int>(work.x + work.width - w - 40), static_cast<int>(work.y + work.height - h - 20));
+    const Point at = homeSpot();
+    window_.move(static_cast<int>(at.x), static_cast<int>(at.y));
   }
   refreshTheme();
   relay_.start(nowMs);
@@ -97,6 +112,7 @@ void CatApp::stop() {
   holdingPointer_ = false;
   relay_.stop();
   study_.stop();
+  hacker_.stop();
   closePanel();
 }
 
@@ -122,10 +138,26 @@ void CatApp::apply(const Settings& next) {
   wake();
 }
 
+Point CatApp::homeSpot() {
+  const auto [w, h] = size();
+  const Rect work = window_.workArea(window_.cursor().value_or(Point{0, 0}));
+  return {work.x + work.width - w - 40, work.y + work.height - h - 20};
+}
+
+void CatApp::callBack() {
+  closePanel();
+  const Point at = homeSpot();
+  const int x = static_cast<int>(at.x), y = static_cast<int>(at.y);
+  window_.move(x, y);
+  Settings next = settings_;
+  next.position = {{x, y}};
+  apply(next);
+}
+
 // ---------------------------------------------------------------- settings panel
 
 PanelModel CatApp::panelModel() const {
-  return {settings_, relay_.devices(), study_.statusLine(), study_.closedToday(), study_.extensionConnected()};
+  return {settings_, relay_.devices(), study_.statusLine(), study_.closedToday(), study_.extensionConnected(), study_.keyControlAvailable()};
 }
 
 void CatApp::togglePanel() {
@@ -145,6 +177,7 @@ void CatApp::togglePanel() {
     window_.quit();
   };
   on.close = [this] { closePanel(); };
+  on.keyControl = [this] { study_.toggleKeyControl(); };
   const double scale = window_.uiScale();
   const auto [w, h] = size();
   const Point at = window_.position();
@@ -255,7 +288,7 @@ double CatApp::tick(double nowMs) {
   if (nowMs >= nextFrame_) {
     const Pose pose = brain_.pose(settings_.privacy);
     // caught the cursor: the pointer is the cat's while it holds it
-    const bool hold = pose.hunt == Hunt::Caught && settings_.pointerGrab && !settings_.privacy && !drag_;
+    const bool hold = pose.hunt == Hunt::Caught && settings_.pointerGrab && !settings_.privacy && !drag_ && !hacker_.busy(nowMs);
     if (hold != holdingPointer_) {
       holdingPointer_ = hold;
       window_.holdPointer(hold);
@@ -275,7 +308,7 @@ double CatApp::tick(double nowMs) {
     nextFrame_ = nowMs + (pace == Pace::Busy ? BUSY_MS : pace == Pace::Asleep ? ASLEEP_MS : renderer_.festive() ? FESTIVE_MS : IDLE_MS);
   }
 
-  const double studyWait = study_.tick(nowMs);
+  const double studyWait = std::min(study_.tick(nowMs), hacker_.tick(nowMs));
   double wait = std::min({nextFrame_ - nowMs, nextCursorPoll_ - nowMs, studyWait});
   if (panel_.isOpen()) {
     // the study countdown and the extension's state keep moving while it is open

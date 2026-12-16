@@ -12,6 +12,7 @@ const std::set<int> MODIFIERS = {29, 97, 56, 100, 125};  // Ctrl, Alt, AltGr, Su
 const std::set<int> ENTER = {28, 96};
 constexpr int KEY_CAPS_LOCK = 58, KEY_NUM_LOCK = 69, BACKSPACE = 14;
 constexpr double NEVER = -1e18;
+constexpr double GROOM_IDLE_MS = 6000, GROOM_EVERY_MS = 25000, GROOM_SPREAD_MS = 45000;
 
 /** When each phase of a hunt starts, in ms from locking on; the leap lands at LANDS_AT */
 constexpr double WIGGLE_AT = 500, POUNCE_AT = 1150, LANDS_AT = 1480, HUNT_SEQUENCE_MS = 2650, HUNT_COOLDOWN_MS = 3600;
@@ -79,6 +80,7 @@ std::string distractionName(const std::string& site) {
 CatBrain::CatBrain(Clock now, Random random) : now_(std::move(now)), random_(std::move(random)) {
   lastInput_ = now_();
   nextBlink_ = lastInput_ + 3000;
+  nextGroom_ = lastInput_ + GROOM_EVERY_MS * 0.6 + random_() * GROOM_SPREAD_MS;
   huntStart_ = lastPrey_ = lastTurn_ = NEVER;
 }
 
@@ -96,6 +98,8 @@ bool CatBrain::holds(Paw paw, double t) const {
 std::optional<Bubble> CatBrain::handle(const CatInput& input) {
   const double t = now_();
   lastInput_ = t;
+  // anything happening interrupts the grooming
+  groomUntil_ = 0;
   switch (input.type) {
     case CatInput::Type::Key: {
       if (MODIFIERS.count(input.code)) {
@@ -306,9 +310,22 @@ Pose CatBrain::pose(bool privacy) {
   const bool scoldSwat = scolding && sinceScold < SCOLD_SWATS * SCOLD_SWAT_EVERY_MS &&
                          std::fmod(sinceScold, SCOLD_SWAT_EVERY_MS) < SCOLD_SWAT_EVERY_MS / 2;
   const bool onMouse = t < mouseUntil_;
+  if (t >= groomUntil_ && t >= nextGroom_) {
+    const bool calm = !privacy && !petting && !scolding && idle >= GROOM_IDLE_MS && idle < SLEEPY_MS - GROOM_MS && t >= huntUntil_ &&
+                      t >= watchUntil_ && t >= sternUntil_ && t >= celebrateUntil_ && t >= breakUntil_;
+    if (calm) {
+      groomUntil_ = t + GROOM_MS;
+      groomPaw_ = random_() < 0.5 ? Paw::Left : Paw::Right;
+      nextGroom_ = t + GROOM_EVERY_MS + random_() * GROOM_SPREAD_MS;
+    } else {
+      // busy just then: try again in a little while
+      nextGroom_ = t + 5000;
+    }
+  }
+  const bool grooming = !privacy && t < groomUntil_;
 
   Pose p;
-  p.eyes = petting || (!privacy && (t < proudUntil_ || t < celebrateUntil_)) ? Eyes::Happy
+  p.eyes = petting || grooming || (!privacy && (t < proudUntil_ || t < celebrateUntil_)) ? Eyes::Happy
            : scolding && !privacy ? Eyes::Open
            : privacy || sleeping || yawning ? Eyes::Closed
            : idle > SLEEPY_MS ? Eyes::Sleepy
@@ -347,6 +364,7 @@ Pose CatBrain::pose(bool privacy) {
   p.proud = !privacy && t < proudUntil_;
   p.celebrating = !privacy && t < celebrateUntil_;
   p.onBreak = t < breakUntil_;
+  if (grooming) p.grooming = groomPaw_;
   return p;
 }
 

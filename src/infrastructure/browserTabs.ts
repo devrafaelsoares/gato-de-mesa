@@ -139,6 +139,16 @@ const dirs = (base: string) => { try { return readdirSync(base, { withFileTypes:
 /** A browser session found on disk, and when the browser last wrote it */
 export interface FoundSession extends BrowserSession { writtenAt: number }
 
+/** Parsed sessions by file: one is read again only once the browser rewrote it (they can be several MB) */
+const parsed = new Map<string, { m: number; session: BrowserSession }>();
+function cached(file: string, m: number, parse: (bytes: Buffer) => BrowserSession): BrowserSession {
+  const hit = parsed.get(file);
+  if (hit && hit.m === m) return hit.session;
+  const session = parse(readFileSync(file));
+  parsed.set(file, { m, session });
+  return session;
+}
+
 /** The sessions of the browsers found on this computer, written in the last day */
 export function browserSessions(platform = process.platform, home = homedir(), now = Date.now()): FoundSession[] {
   const found: FoundSession[] = [];
@@ -149,7 +159,7 @@ export function browserSessions(platform = process.platform, home = homedir(), n
       const newest = readdirSync(sessions).filter((f) => f.startsWith("Session_"))
         .map((f) => ({ f: join(sessions, f), m: statSync(join(sessions, f)).mtimeMs }))
         .sort((a, b) => b.m - a.m)[0];
-      if (newest && now - newest.m < FRESH_MS) try { found.push({ ...chromiumSession(readFileSync(newest.f)), writtenAt: newest.m }); } catch { /* being written */ }
+      if (newest && now - newest.m < FRESH_MS) try { found.push({ ...cached(newest.f, newest.m, chromiumSession), writtenAt: newest.m }); } catch { /* being written */ }
     }
   }
   for (const rel of FIREFOX_DIRS[platform] ?? []) {
@@ -157,7 +167,7 @@ export function browserSessions(platform = process.platform, home = homedir(), n
       const file = join(profile, "sessionstore-backups", "recovery.jsonlz4");
       try {
         const m = statSync(file).mtimeMs;
-        if (now - m < FRESH_MS) found.push({ ...firefoxSession(readFileSync(file)), writtenAt: m });
+        if (now - m < FRESH_MS) found.push({ ...cached(file, m, firefoxSession), writtenAt: m });
       } catch { /* no such profile, or being written */ }
     }
   }

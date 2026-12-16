@@ -22,6 +22,10 @@ const MENU_CHARS = (() => {
 const PANEL_STACK = `ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif`;
 const PANEL_FONTS = [[400, 12], [400, 13], [400, 14], [600, 13], [600, 14], [700, 16], [400, 18], [400, 20]];
 
+/** The hacker terminal (static/terminal.css): its monospace text and its title bar, with the marks and emoji it prints */
+const MONO_STACK = `ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace`;
+const TERMINAL_CHARS = MENU_CHARS + "›✔✖☐✕❖⌘␣↵🐾👀";
+
 /** Bounding box of the non-transparent pixels of a BGRA bitmap */
 function opaqueBox(bitmap, width, height) {
   let x0 = width, y0 = height, x1 = -1, y1 = -1;
@@ -114,6 +118,12 @@ async function exportGlyphs(call) {
       const size = px * scale;
       atlases.push([`glyphs-panel-${weight}-${px}${scale === 2 ? "-2x" : ""}`, `${weight} ${size}px ${PANEL_STACK}`, MENU_CHARS, Math.ceil(size * 1.45) + 4]);
     }
+  }
+  for (const scale of [1, 2]) {
+    const tail = scale === 2 ? "-2x" : "";
+    atlases.push([`glyphs-mono-14${tail}`, `400 ${14 * scale}px ${MONO_STACK}`, TERMINAL_CHARS, Math.ceil(14 * scale * 1.45) + 4]);
+    atlases.push([`glyphs-title-400-12${tail}`, `400 ${12.5 * scale}px system-ui, sans-serif`, TERMINAL_CHARS, Math.ceil(12.5 * scale * 1.45) + 4]);
+    atlases.push([`glyphs-title-600-12${tail}`, `600 ${12.5 * scale}px system-ui, sans-serif`, TERMINAL_CHARS, Math.ceil(12.5 * scale * 1.45) + 4]);
   }
   for (const [name, font, chars, cell] of atlases) {
     const { png, metrics } = await call(`glyphs(${JSON.stringify(font)}, ${JSON.stringify(chars)}, ${cell})`);

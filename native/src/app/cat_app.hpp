@@ -4,6 +4,7 @@
 
 #include "../core/cat_brain.hpp"
 #include "../render/cat_renderer.hpp"
+#include "hacker_terminal.hpp"
 #include "input_relay.hpp"
 #include "panel.hpp"
 #include "ports.hpp"
@@ -45,6 +46,9 @@ class CatApp {
   bool panelOpen() const { return panel_.isOpen(); }
   bool panelWantsKeyboard() const { return panel_.wantsKeyboard(); }
 
+  /** A second launch: the cat comes back to the monitor the pointer is on */
+  void callBack();
+
   /** Runs whatever is due; returns milliseconds until it is needed again */
   double tick(double nowMs);
 
@@ -60,6 +64,8 @@ class CatApp {
   void wake() { nextFrame_ = 0; }
   void refreshTheme();
   void togglePanel();
+  /** Bottom-right of the monitor the user is looking at (where the pointer is) */
+  Point homeSpot();
   PanelModel panelModel() const;
   void showPanel(double nowMs);
 
@@ -79,6 +85,8 @@ class CatApp {
   std::optional<Drag> drag_;
   double nextThemeCheck_ = 0;
   bool holdingPointer_ = false;
+  /** The "hacker" show: a terminal beside the cat while it closes a distracting tab */
+  HackerTerminal hacker_;
   /** Study mode, the browser extension's bridge and its installer page */
   Study study_;
   /** The settings panel, beside the cat: the same one as the TS version */

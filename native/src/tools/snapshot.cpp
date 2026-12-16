@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
   if (state == "drag") view.setDragging(true, 0);
   if (state == "key") view.bubble({"Ctrl+S", Paw::Left, Bubble::At::Paw}, 1900);
   if (state == "stern") { pose.stern = true; view.bubble({"Foco!", Paw::Left, Bubble::At::Head}, 1500); }
+  if (state == "groom") { pose.grooming = Paw::Left; pose.eyes = Eyes::Happy; }
   if (state == "drowsy") pose.drowsy = 0.8;
   if (state == "yawn") pose.yawning = true;
   if (state == "break") pose.onBreak = true;

@@ -79,6 +79,8 @@ export interface Pose {
   scolding: boolean;
   /** Frowning brows and narrowed eyes: "não é para ficar mexendo nisso" */
   stern: boolean;
+  /** Licking one paw now and then while things are quiet */
+  grooming: Paw | null;
   /** Backspace again and again: ears drop, a worried look */
   fretting: boolean;
   /** Enter after a good stretch of typing: a pleased squint */
@@ -120,6 +122,11 @@ const MOUSE_HOLD_MS = 1100;
 /** Drowsy after 25 s without input, asleep at 70 s (with a yawn just before) */
 const SLEEPY_MS = 25_000;
 const SLEEP_MS = 70_000;
+/** Now and then, while it is quiet, it licks a paw: at random, every 25 to 70 s, never while busy or nodding off */
+export const GROOM_MS = 3400;
+const GROOM_IDLE_MS = 6000;
+const GROOM_EVERY_MS = 25_000;
+const GROOM_SPREAD_MS = 45_000;
 const PET_STROKES = 8;
 const PET_WINDOW_MS = 1000;
 const EXCITED_KEYS = 6;
@@ -176,10 +183,14 @@ export class CatBrain {
   private proudUntil = 0;
   private celebrateUntil = 0;
   private breakUntil = 0;
+  private nextGroom: number;
+  private groomUntil = 0;
+  private groomPaw: Paw = "left";
 
   constructor(private readonly now: () => number = Date.now, private readonly random: () => number = Math.random) {
     this.lastInput = now();
     this.nextBlink = this.lastInput + 3000;
+    this.nextGroom = this.lastInput + GROOM_EVERY_MS * 0.6 + random() * GROOM_SPREAD_MS;
   }
 
   /** A paw still on a key other than `code`: tapping it just now, or holding it down */
@@ -198,6 +209,8 @@ export class CatBrain {
   handle(input: CatInput): Bubble | null {
     const t = this.now();
     this.lastInput = t;
+    // anything happening interrupts the grooming
+    this.groomUntil = 0;
     switch (input.type) {
       case "key": {
         if (MODIFIERS.has(input.code)) {
@@ -390,8 +403,21 @@ export class CatBrain {
     const sinceScold = t - this.scoldFrom;
     const scoldSwat = scolding && sinceScold < SCOLD_SWATS * SCOLD_SWAT_EVERY_MS && sinceScold % SCOLD_SWAT_EVERY_MS < SCOLD_SWAT_EVERY_MS / 2;
     const onMouse = t < this.mouseUntil;
+    if (t >= this.groomUntil && t >= this.nextGroom) {
+      const calm = !privacy && !petting && !scolding && idle >= GROOM_IDLE_MS && idle < SLEEPY_MS - GROOM_MS
+        && t >= this.huntUntil && t >= this.watchUntil && t >= this.sternUntil && t >= this.celebrateUntil && t >= this.breakUntil;
+      if (calm) {
+        this.groomUntil = t + GROOM_MS;
+        this.groomPaw = this.random() < 0.5 ? "left" : "right";
+        this.nextGroom = t + GROOM_EVERY_MS + this.random() * GROOM_SPREAD_MS;
+      } else {
+        // busy just then: try again in a little while
+        this.nextGroom = t + 5000;
+      }
+    }
+    const grooming = !privacy && t < this.groomUntil;
 
-    const eyes: Eyes = petting || (!privacy && (t < this.proudUntil || t < this.celebrateUntil)) ? "happy"
+    const eyes: Eyes = petting || grooming || (!privacy && (t < this.proudUntil || t < this.celebrateUntil)) ? "happy"
       : scolding && !privacy ? "open"
       : privacy || sleeping || yawning ? "closed"
       : idle > SLEEPY_MS ? "sleepy"
@@ -431,6 +457,7 @@ export class CatBrain {
       proud: !privacy && t < this.proudUntil,
       celebrating: !privacy && t < this.celebrateUntil,
       onBreak: t < this.breakUntil,
+      grooming: grooming ? this.groomPaw : null,
     };
   }
 }

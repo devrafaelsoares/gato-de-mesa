@@ -221,11 +221,13 @@ svg[data-dragging="true"] .pupil circle { transform: scale(.7); }
 .shade-body, .shade-head, .paw-shadow { pointer-events: none; }
 .paw-shadow { fill: #000; filter: blur(.6px); }
 
-/* Stern: "não é para ficar mexendo nisso". Brows pulled down, narrowed eyes, a flat mouth, ears turned out */
-.brows, .mouth-flat { opacity: 0; transition: opacity 120ms; }
-svg[data-stern="true"] .brows, svg[data-stern="true"] .mouth-flat { opacity: 1; }
+/* Stern: "não é para ficar mexendo nisso". Slanted lids come down over round eyes, a pout, ears turned out */
+.mouth-flat { opacity: 0; transition: opacity 120ms; }
+svg[data-stern="true"] .mouth-flat { opacity: 1; }
 svg[data-stern="true"] .mouth { opacity: 0; }
-svg[data-stern="true"] .eye-open { transform: scaleY(.6); }
+.angry-lid { transform: translateY(-15px); transition: transform 240ms cubic-bezier(.3, 1.8, .5, 1); }
+svg[data-stern="true"] .angry-lid { transform: translateY(0); }
+svg[data-stern="true"] .eye-open { transform: none; }
 svg[data-stern="true"] .ear-left { transform: rotate(-9deg); }
 svg[data-stern="true"] .ear-right { transform: rotate(9deg); }
 .ear-left, .ear-right { transition: transform 180ms cubic-bezier(.3, 1.4, .5, 1); }
@@ -242,20 +244,15 @@ svg[data-excited="true"] .tail-bell-swing { animation-duration: .5s; }
 .tufts { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .tail-bell-swing { animation: none; } }
 
-/* Indignation with weight: brows drop in and overshoot, pupils shrink to a hard stare,
+/* Indignation with weight: the lids drop in and overshoot, pupils shrink to a hard stare,
    breath goes short, the tail lashes and the cross mark pulses */
-.brow { transform-box: fill-box; transform-origin: 85% 50%; transform: translateY(-4px) rotate(0deg); transition: transform 240ms cubic-bezier(.3, 1.8, .5, 1), opacity 120ms; }
-.brow-r { transform-origin: 15% 50%; }
-svg[data-stern="true"] .brow-l { transform: translateY(0) rotate(4deg); }
-svg[data-stern="true"] .brow-r { transform: translateY(0) rotate(-4deg); }
-svg[data-stern="true"] .eye-open { transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1); }
 svg[data-stern="true"] .pupil circle { transform: scale(.72); }
 svg[data-stern="true"] .breath { animation-duration: 1.5s; }
 svg[data-stern="true"] .tail-wag { animation: lash 1.1s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes lash { 0%, 100% { transform: rotate(3deg); } 35% { transform: rotate(-11deg); } }
 svg[data-stern="true"] .cross { display: inline; animation: cross .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) {
-  .brow { transition: none; }
+  .angry-lid { transition: none; }
   svg[data-stern="true"] .tail-wag, svg[data-stern="true"] .cross { animation: none; }
 }
 
@@ -296,6 +293,10 @@ svg[data-hunt="missed"] .pupil circle { transform: scale(.85); }
 body.can-grab:has(svg[data-hunt="caught"]) { cursor: none; }
 .lick-tongue { opacity: 0; transform-origin: 100px 92px; }
 svg[data-hunt="missed"] .lick-tongue { animation: lick .19s ease-in-out .3s infinite alternate; }
+/* Grooming: a few licks at the paw, ears relaxed a little to the side */
+svg[data-grooming="left"] .lick-tongue, svg[data-grooming="right"] .lick-tongue { animation: lick .24s ease-in-out .35s infinite alternate; }
+svg[data-grooming="left"] .ear-left, svg[data-grooming="right"] .ear-left { transform: rotate(-5deg); }
+svg[data-grooming="left"] .ear-right, svg[data-grooming="right"] .ear-right { transform: rotate(5deg); }
 @keyframes lick { from { opacity: 0; transform: scaleY(.3); } to { opacity: 1; transform: scaleY(1) translateY(.6px); } }
 @media (prefers-reduced-motion: reduce) { svg[data-hunt="missed"] .lick-tongue { animation: none; } }
 

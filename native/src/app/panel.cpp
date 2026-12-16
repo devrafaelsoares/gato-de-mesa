@@ -446,7 +446,12 @@ double SettingsPanel::study(Ctx& c, double y) {
     y += bh;
   }
   y = extensionCard(c, y);
-  return sites(c, y);
+  y = sites(c, y);
+  if (model_.keyControlAvailable)
+    y = toggle(c, y + 4, "flip-keyControl", s.keyControl == KeyControl::Granted, "Fechar abas com Ctrl+W",
+               "Sem a extensão: o gato aperta Ctrl+W quando um site da lista está na frente. O sistema pede permissão.",
+               [this] { if (on_.keyControl) on_.keyControl(); });
+  return y;
 }
 
 /** The sites study mode closes: each one removable, and a box to add more */

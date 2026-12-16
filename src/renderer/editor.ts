@@ -14,7 +14,7 @@ const COLOR_FIELDS: { key: keyof Skin; label: string }[] = [
   { key: "nose", label: "Nariz e orelhas" },
 ];
 
-const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, keyOf: { left: null, right: null }, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null, scolding: false, stern: false, fretting: false, proud: false, celebrating: false, onBreak: false, hunt: null, pointer: null, drowsy: 0 };
+const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, keyOf: { left: null, right: null }, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null, scolding: false, stern: false, fretting: false, proud: false, celebrating: false, onBreak: false, grooming: null, hunt: null, pointer: null, drowsy: 0 };
 
 const form = document.querySelector("form")!;
 const preview = new CatView(document.getElementById("preview")!);

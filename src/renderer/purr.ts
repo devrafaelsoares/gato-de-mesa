@@ -3,11 +3,17 @@ export class Purr {
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
 
+  private sleep: ReturnType<typeof setTimeout> | null = null;
+
+  /** Called when petting starts or stops; once the purr has faded out the audio device is let go */
   set(on: boolean): void {
     if (on && !this.ctx) this.build();
     if (!this.ctx || !this.gain) return;
+    if (this.sleep) clearTimeout(this.sleep);
+    this.sleep = null;
     if (on) void this.ctx.resume();
     this.gain.gain.setTargetAtTime(on ? 0.35 : 0, this.ctx.currentTime, on ? 0.15 : 0.4);
+    if (!on) this.sleep = setTimeout(() => void this.ctx?.suspend(), 2500);
   }
 
   private build(): void {

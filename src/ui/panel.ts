@@ -44,6 +44,8 @@ const POINTERS: { value: PointerKind; name: string }[] = [
 ];
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Colors go into a style attribute; custom coats come from a file that can be edited by hand, so only hex colors pass */
+const color = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : "#888888");
 const today = () => new Date().toLocaleDateString("sv");
 
 export class SettingsPanel {
@@ -93,7 +95,7 @@ export class SettingsPanel {
       const on = k.id === current.id;
       return `<button class="coat" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" title="${esc(k.name)}" aria-label="${esc(k.name)}"
         data-set="skinId" data-value="${esc(k.id)}" data-focus="coat-${esc(k.id)}"
-        style="--a:${k.body};--b:${k.belly};--c:${k.accent}"></button>`;
+        style="--a:${color(k.body)};--b:${color(k.belly)};--c:${color(k.accent)}"></button>`;
     }).join("");
     const make = m.can.editor ? `<button class="coat make" data-act="editor" data-focus="make" title="Criar pelagem" aria-label="Criar pelagem">+</button>` : "";
     const sizes = m.can.size

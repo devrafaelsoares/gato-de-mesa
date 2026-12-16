@@ -61,11 +61,19 @@ class CatWindow {
   virtual Rect desktop() = 0;
   /** The work area of the monitor under this point, without panels */
   virtual Rect workArea(Point around) = 0;
+  /** Whether this point is on some monitor (one that was unplugged is not) */
+  virtual bool onScreen(Point p) {
+    const Rect d = desktop();
+    return p.x >= d.x && p.y >= d.y && p.x <= d.x + d.width && p.y <= d.y + d.height;
+  }
   virtual void present(const Image& frame) = 0;
   /** The settings panel's own window, beside the cat: the app draws it, the platform shows the image at
    *  (x, y) (screen pixels, keeping it above everything) and sends its events to CatApp::panel*(). */
   virtual void showPanel(const Image& frame, int x, int y) = 0;
   virtual void hidePanel() = 0;
+  /** A window that only shows (the hacker terminal): above everything, never focused, clicks pass through it */
+  virtual void showOverlay(const Image& frame, int x, int y) = 0;
+  virtual void hideOverlay() = 0;
   /** Device pixels per CSS pixel, for the panel (1 on a plain screen, 2 on HiDPI) */
   virtual double uiScale() { return 1; }
   /** Where the pointer is, when the platform can tell */

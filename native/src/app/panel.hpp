@@ -22,6 +22,8 @@ struct PanelModel {
   std::string studyStatus;
   int closedToday = 0;
   bool extensionConnected = false;
+  /** Wayland: the switch for pressing Ctrl+W through the system */
+  bool keyControlAvailable = false;
 };
 
 struct PanelHandlers {
@@ -32,6 +34,7 @@ struct PanelHandlers {
   std::function<void()> quit;
   /** Esc, or a pick that ends the panel */
   std::function<void()> close;
+  std::function<void()> keyControl;
 };
 
 enum class PanelKey { Escape, Enter, Backspace, Delete, Left, Right, Home, End, Tab };

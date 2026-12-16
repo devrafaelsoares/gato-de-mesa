@@ -24,6 +24,8 @@ namespace fs = std::filesystem;
 namespace {
 
 volatile std::sig_atomic_t stopRequested = 0;
+/** A second launch asked the running cat to come back (SIGUSR1) */
+volatile std::sig_atomic_t callBackRequested = 0;
 
 /** assets/ next to the program, or one level up while developing */
 std::string findAssets() {
@@ -42,12 +44,27 @@ std::string settingsFile() {
   return (base / "gato-de-mesa" / "settings.ini").string();
 }
 
-/** One cat at a time: a second launch just quits */
-bool firstInstance() {
+std::string lockFile() {
   const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-  const std::string lock = std::string(runtime && *runtime ? runtime : "/tmp") + "/gato-de-mesa.lock";
-  const int fd = open(lock.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-  return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0;  // fd stays open while we run
+  return std::string(runtime && *runtime ? runtime : "/tmp") + "/gato-de-mesa.lock";
+}
+
+/** One cat at a time; the lock file holds the running cat's pid, so a second launch can call it back */
+bool firstInstance() {
+  const int fd = open(lockFile().c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  if (fd < 0 || flock(fd, LOCK_EX | LOCK_NB) != 0) return false;  // fd stays open while we run
+  const std::string pid = std::to_string(getpid());
+  if (ftruncate(fd, 0) == 0 && write(fd, pid.data(), pid.size()) < 0) {}
+  return true;
+}
+
+/** Asks the running cat to come back to the monitor the pointer is on */
+void callRunningCat() {
+  FILE* f = std::fopen(lockFile().c_str(), "r");
+  if (!f) return;
+  long pid = 0;
+  if (std::fscanf(f, "%ld", &pid) == 1 && pid > 1) kill(static_cast<pid_t>(pid), SIGUSR1);
+  std::fclose(f);
 }
 
 /** A desktop notification, without a shell */
@@ -66,8 +83,10 @@ int main(int argc, char** argv) {
   const bool installer = argc > 1 && std::string(argv[1]) == "--instalar";
   if (!firstInstance()) {
     if (installer) gato::openWithSystem("http://127.0.0.1:" + std::to_string(gato::FOCUS_BRIDGE_PORT) + "/instalar");
+    else callRunningCat();
     return 0;
   }
+  std::signal(SIGUSR1, [](int) { callBackRequested = 1; });
   std::signal(SIGINT, [](int) { stopRequested = 1; });
   std::signal(SIGTERM, [](int) { stopRequested = 1; });
   std::signal(SIGCHLD, SIG_IGN);  // notify-send reaps itself
@@ -96,6 +115,10 @@ int main(int argc, char** argv) {
   while (window.running() && !stopRequested) {
     double now = monotonicMs();
     window.processEvents(app, now);
+    if (callBackRequested) {
+      callBackRequested = 0;
+      app.callBack();
+    }
     double wait = app.tick(now);
     window.tick(app, now);
     if (app.panelOpen()) wait = std::min(wait, 250.0);

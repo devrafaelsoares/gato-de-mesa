@@ -9,10 +9,8 @@ head-shape 58.00 35.00
 face 59.50 35.00
 nose 96.00 77.00
 mouth 92.00 81.00
-mouth-flat 94.00 84.00
+mouth-flat 94.50 84.00
 lick-tongue 97.50 84.50
-brow-l 67.00 50.50
-brow-r 109.50 50.50
 yawn 95.50 81.00
 whiskers-l 51.50 74.50
 whiskers-r 110.50 74.50

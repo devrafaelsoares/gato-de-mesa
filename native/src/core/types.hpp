@@ -39,6 +39,9 @@ enum class Theme { Off, Christmas };
 /** What the user picked: a theme, or let the calendar decide */
 enum class ThemeChoice { Auto, Off, Christmas };
 
+/** Pressing Ctrl+W through the system (Wayland's portal): not asked yet, allowed, or refused */
+enum class KeyControl { Ask, Granted, Denied };
+
 struct Settings {
   std::string skinId = "preto-verde";
   Size size = Size::Small;
@@ -63,6 +66,9 @@ struct Settings {
   std::string closedDay;
   int closedCount = 0;
   std::optional<std::pair<int, int>> position;
+  KeyControl keyControl = KeyControl::Ask;
+  /** The portal's restore token: the system's saved answer, so it does not ask again */
+  std::string keyToken;
 };
 
 /** What the cat reacts to, already independent of OS and device */

@@ -5,7 +5,7 @@ import { PRESET_SKINS } from "../../src/domain/catalog";
 import { labelForScanCode } from "../../src/domain/keyboard";
 import { CatView } from "../../src/renderer/catView";
 
-const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, keyOf: { left: null, right: null }, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null, scolding: false, stern: false, fretting: false, proud: false, celebrating: false, onBreak: false, hunt: null, pointer: null, drowsy: 0 };
+const STILL: Pose = { left: "rest", right: "rest", eyes: "open", gaze: { x: 0, y: 0 }, pressed: null, keyOf: { left: null, right: null }, sleeping: false, petting: false, excited: false, button: null, scroll: 0, capsLock: false, numLock: true, chord: null, slam: false, yawning: false, hunting: false, swat: false, wink: null, scolding: false, stern: false, fretting: false, proud: false, celebrating: false, onBreak: false, grooming: null, hunt: null, pointer: null, drowsy: 0 };
 
 /**
  * Each exported layer: the parts to show, plus tweaks to draw them at rest.
@@ -24,8 +24,6 @@ const LAYERS: Record<string, { show: string; css?: string }> = {
   mouth: { show: ".mouth" },
   "mouth-flat": { show: ".mouth-flat", css: ".mouth-flat { opacity: 1 !important; }" },
   "lick-tongue": { show: ".lick-tongue", css: ".lick-tongue { opacity: 1 !important; }" },
-  "brow-l": { show: ".brow-l", css: ".brows { opacity: 1 !important; }" },
-  "brow-r": { show: ".brow-r", css: ".brows { opacity: 1 !important; }" },
   yawn: { show: ".yawn", css: ".yawn { display: inline !important; }" },
   "whiskers-l": { show: ".whiskers-l" },
   "whiskers-r": { show: ".whiskers-r" },
@@ -54,7 +52,7 @@ const XMAS_LAYERS: Record<string, { show: string; css?: string }> = {
 const FROZEN = `
   * { animation: none !important; transition: none !important; }
   .lean, .breath, .head, .head-lag, .face-shift, .tail, .tail-wag, .ear, .whiskers, .whiskers-l, .whiskers-r, .feet,
-  .hat, .hat-pom, .scarf-tails, .bell, .tail-bell-swing, .brow, .lick-tongue, .mouth-flat { transform: none !important; }
+  .hat, .hat-pom, .scarf-tails, .bell, .tail-bell-swing, .lick-tongue, .mouth-flat { transform: none !important; }
   svg *:not(defs, defs *) { visibility: hidden !important; }`;
 
 const host = document.getElementById("cat")!;

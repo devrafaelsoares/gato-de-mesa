@@ -272,6 +272,20 @@ BrowserSession firefoxSession(const std::string& file) {
   return s;
 }
 
+namespace {
+/** Parsed sessions by file: one is read again only once the browser rewrote it (they can be several MB) */
+std::optional<BrowserSession> cachedSession(const fs::path& file, double mtime, BrowserSession (*parse)(const std::string&)) {
+  static std::map<std::string, std::pair<double, BrowserSession>> parsed;
+  const std::string key = file.u8string();
+  if (auto it = parsed.find(key); it != parsed.end() && it->second.first == mtime) return it->second.second;
+  auto bytes = readFile(key);
+  if (!bytes) return std::nullopt;
+  BrowserSession s = parse(*bytes);
+  parsed[key] = {mtime, s};
+  return s;
+}
+}  // namespace
+
 std::vector<BrowserSession> browserSessions() {
 #ifdef _WIN32
   const std::vector<std::string> chromium = {"AppData/Local/Google/Chrome/User Data", "AppData/Local/BraveSoftware/Brave-Browser/User Data",
@@ -300,10 +314,9 @@ std::vector<BrowserSession> browserSessions() {
         if (m > newestAt) { newestAt = m; newest = it->path(); }
       }
       if (newest.empty() || now - newestAt >= FRESH_MS) continue;
-      if (auto bytes = readFile(newest.u8string())) {
-        BrowserSession s = chromiumSession(*bytes);
-        s.writtenAt = newestAt;
-        found.push_back(std::move(s));
+      if (auto s = cachedSession(newest, newestAt, chromiumSession)) {
+        s->writtenAt = newestAt;
+        found.push_back(std::move(*s));
       }
     }
   }
@@ -312,10 +325,9 @@ std::vector<BrowserSession> browserSessions() {
       const fs::path file = profile / "sessionstore-backups" / "recovery.jsonlz4";
       const double m = mtimeMs(file);
       if (!m || now - m >= FRESH_MS) continue;
-      if (auto bytes = readFile(file.u8string())) {
-        BrowserSession s = firefoxSession(*bytes);
-        s.writtenAt = m;
-        found.push_back(std::move(s));
+      if (auto s = cachedSession(file, m, firefoxSession)) {
+        s->writtenAt = m;
+        found.push_back(std::move(*s));
       }
     }
   }

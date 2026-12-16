@@ -131,7 +131,9 @@ class CatRenderer {
   // CSS transitions and animations
   Transition headX_, headY_, headTilt_, faceX_, faceY_, pupilX_, pupilY_, pupilDrag_, pupilScale_;
   Transition eyeScaleX_, eyeScaleY_, eyeOpacity_, eyeLine_[2], eyeHappy_[2];
-  Transition browOpacity_, browY_, browRot_, mouthFlat_, feetY_, huntSink_, mugOpacity_, caughtOpacity_;
+  /** Last frame with a paw at the mouth: the paw still settles back down for a moment after */
+  double groomedAt_ = -1e18;
+  Transition angry_, mouthFlat_, feetY_, huntSink_, mugOpacity_, caughtOpacity_;
   Transition buttonLeft_, buttonRight_, wheelLit_;
   EarMotion ears_[2];
   Running breath_, tailSway_, tailWag_, bellSwing_, scarfBell_, headShake_, cross_, zzz_, heart_, yawn_, lick_;

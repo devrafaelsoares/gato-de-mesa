@@ -48,20 +48,21 @@ bool wouldBlock() {
 #endif
 }
 
+constexpr const char* EXTENSION_ID = "cogdacoicpidgfbanmmamignnbbndlce";
+
 std::string lower(std::string s) {
   for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   return s;
 }
 
-/** chrome-extension://abc, moz-extension://uuid, extension://... */
+/** The app's own extension: Chromium browsers get its fixed id (from the "key" in extension/manifest.json);
+ *  Firefox gives every install a random uuid, so there any extension origin is accepted. Port of focusBridge.ts */
 bool extensionOrigin(const std::string& origin) {
-  for (const char* scheme : {"chrome-extension://", "moz-extension://", "extension://"}) {
-    const size_t n = std::strlen(scheme);
-    if (lower(origin.substr(0, n)) != scheme) continue;
-    const std::string id = origin.substr(n);
-    return !id.empty() && std::all_of(id.begin(), id.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-'; });
-  }
-  return false;
+  const std::string o = lower(origin);
+  if (o == std::string("chrome-extension://") + EXTENSION_ID) return true;
+  const std::string moz = "moz-extension://";
+  if (o.rfind(moz, 0) != 0 || o.size() == moz.size()) return false;
+  return std::all_of(o.begin() + moz.size(), o.end(), [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) || c == '-'; });
 }
 
 /** The page is ours only when the browser reached it as 127.0.0.1 or localhost on our port (no DNS rebinding) */

@@ -25,9 +25,10 @@ if(WIN32)
   endif()
 else()
   find_package(X11 REQUIRED)
+  find_package(Threads REQUIRED)
   file(GLOB LINUX src/platform/linux/*.cpp)
   add_executable(gato-de-mesa ${SHARED} ${LINUX})
-  target_link_libraries(gato-de-mesa PRIVATE X11::X11 X11::Xext)
+  target_link_libraries(gato-de-mesa PRIVATE X11::X11 X11::Xext Threads::Threads)
 endif()
 
 # the sprites travel next to the program

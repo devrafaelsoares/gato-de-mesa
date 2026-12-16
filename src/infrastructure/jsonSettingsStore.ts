@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { SettingsStore } from "../application/ports";
 import { DEFAULT_SETTINGS } from "../domain/catalog";
@@ -17,6 +17,9 @@ export class JsonSettingsStore implements SettingsStore {
 
   save(settings: Settings): void {
     mkdirSync(dirname(this.file), { recursive: true });
-    writeFileSync(this.file, JSON.stringify(settings, null, 2));
+    // write then rename: a crash mid-write never leaves a half file (that would reset everything, custom coats included)
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(settings, null, 2));
+    renameSync(tmp, this.file);
   }
 }

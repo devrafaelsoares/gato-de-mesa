@@ -8,10 +8,10 @@ BUILD := build
 all: $(BUILD)/gato-de-mesa $(BUILD)/snapshot $(BUILD)/bench
 
 $(BUILD)/gato-de-mesa: $(CORE:%.cpp=$(BUILD)/%.o) $(LINUX:%.cpp=$(BUILD)/%.o)
-	$(CXX) $^ -o $@ -lX11 -lXext
+	$(CXX) $^ -o $@ -lX11 -lXext -pthread
 
 $(BUILD)/snapshot: $(CORE:%.cpp=$(BUILD)/%.o) $(BUILD)/src/tools/snapshot.o
-	$(CXX) $^ -o $@
+	$(CXX) $^ -o $@ -pthread
 
 $(BUILD)/src/tools/snapshot.o: src/tools/snapshot.cpp
 	@mkdir -p $(dir $@)
@@ -28,7 +28,7 @@ clean:
 .PHONY: all clean
 
 $(BUILD)/bench: $(CORE:%.cpp=$(BUILD)/%.o) $(BUILD)/src/tools/bench.o
-	$(CXX) $^ -o $@
+	$(CXX) $^ -o $@ -pthread
 
 $(BUILD)/src/tools/bench.o: src/tools/bench.cpp
 	@mkdir -p $(dir $@)

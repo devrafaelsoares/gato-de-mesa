@@ -124,6 +124,9 @@ class HookInput : public InputSource {
 
 // ---------------------------------------------------------------- window
 
+/** A second launch asks the running cat to come back */
+constexpr UINT WM_CALL_BACK = WM_APP + 1;
+
 class Win32Window : public CatWindow {
  public:
   bool create(HINSTANCE inst) {
@@ -183,6 +186,10 @@ class Win32Window : public CatWindow {
     GetMonitorInfoW(MonitorFromPoint({static_cast<LONG>(around.x), static_cast<LONG>(around.y)}, MONITOR_DEFAULTTOPRIMARY), &mi);
     const RECT& r = mi.rcWork;
     return {static_cast<double>(r.left), static_cast<double>(r.top), static_cast<double>(r.right - r.left), static_cast<double>(r.bottom - r.top)};
+  }
+
+  bool onScreen(Point p) override {
+    return MonitorFromPoint({static_cast<LONG>(p.x), static_cast<LONG>(p.y)}, MONITOR_DEFAULTTONULL) != nullptr;
   }
 
   void present(const Image& frame) override {
@@ -258,6 +265,49 @@ class Win32Window : public CatWindow {
     return std::clamp(dpi / 96.0, 1.0, 3.0);
   }
 
+  void showOverlay(const Image& frame, int x, int y) override {
+    if (!overlay_) {
+      // shown, never focused, and clicks go through it
+      overlay_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"GatoDeMesaPanel", L"Gato de Mesa",
+                                 WS_POPUP, x, y, frame.w, frame.h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (!overlay_) return;
+      ShowWindow(overlay_, SW_SHOWNOACTIVATE);
+    }
+    if (overlayW_ != frame.w || overlayH_ != frame.h) {
+      if (overlayDib_) DeleteObject(overlayDib_);
+      if (!overlayDC_) overlayDC_ = CreateCompatibleDC(nullptr);
+      BITMAPINFO bi{};
+      bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+      bi.bmiHeader.biWidth = frame.w;
+      bi.bmiHeader.biHeight = -frame.h;
+      bi.bmiHeader.biPlanes = 1;
+      bi.bmiHeader.biBitCount = 32;
+      bi.bmiHeader.biCompression = BI_RGB;
+      overlayDib_ = CreateDIBSection(overlayDC_, &bi, DIB_RGB_COLORS, &overlayBits_, nullptr, 0);
+      SelectObject(overlayDC_, overlayDib_);
+      overlayW_ = frame.w;
+      overlayH_ = frame.h;
+    }
+    if (!overlayBits_) return;
+    std::memcpy(overlayBits_, frame.px.data(), frame.px.size() * 4);
+    POINT src{0, 0}, dst{x, y};
+    SIZE size{frame.w, frame.h};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    HDC screen = GetDC(nullptr);
+    UpdateLayeredWindow(overlay_, screen, &dst, &size, overlayDC_, &src, 0, &blend, ULW_ALPHA);
+    ReleaseDC(nullptr, screen);
+  }
+
+  void hideOverlay() override {
+    if (!overlay_) return;
+    DestroyWindow(overlay_);
+    overlay_ = nullptr;
+    if (overlayDib_) DeleteObject(overlayDib_);
+    overlayDib_ = nullptr;
+    overlayBits_ = nullptr;
+    overlayW_ = overlayH_ = 0;
+  }
+
   static void registerPanel(HINSTANCE inst) {
     WNDCLASSEXW wc{sizeof wc};
     wc.lpfnWndProc = panelProc;
@@ -297,6 +347,7 @@ class Win32Window : public CatWindow {
         return 0;
       case WM_MOUSEMOVE: self->app_->pointerMove(x, y, self->x_ + x, self->y_ + y, now); return 0;
       case WM_MOUSEACTIVATE: return MA_NOACTIVATE;  // clicking the cat never steals focus
+      case WM_CALL_BACK: self->app_->callBack(); return 0;
       case WM_CLOSE: self->running_ = false; return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -360,6 +411,12 @@ class Win32Window : public CatWindow {
     return DefWindowProcW(hwnd, msg, wp, lp);
   }
 
+  HWND overlay_ = nullptr;
+  HDC overlayDC_ = nullptr;
+  HBITMAP overlayDib_ = nullptr;
+  void* overlayBits_ = nullptr;
+  int overlayW_ = 0, overlayH_ = 0;
+
   HWND panel_ = nullptr;
   HDC panelDC_ = nullptr;
   HBITMAP panelDib_ = nullptr;
@@ -408,6 +465,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
   CreateMutexW(nullptr, TRUE, L"GatoDeMesa.SingleInstance");
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
     if (installer) openWithSystem("http://127.0.0.1:" + std::to_string(FOCUS_BRIDGE_PORT) + "/instalar");
+    // otherwise the running cat comes back to the monitor the pointer is on
+    else if (HWND running = FindWindowW(L"GatoDeMesa", nullptr)) PostMessageW(running, WM_CALL_BACK, 0, 0);
     return 0;
   }
   beDpiAware();
