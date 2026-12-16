@@ -26,11 +26,12 @@ test("macOS refusing control of the browser is told apart from other osascript e
   assert.equal(automationRefused(""), false);
 });
 
-test("the macOS script filters the tabs of each window, not the windows", () => {
+test("the macOS script checks each tab's URL, window by window", () => {
   const script = macCloseScript("instagram.com").join("\n");
-  assert.match(script, /repeat with w in windows\nclose \(every tab of w whose \(URL contains "\:\/\/instagram\.com\/"/);
+  assert.match(script, /repeat with w in windows\nrepeat with i from \(count tabs of w\) to 1 by -1\nset u to URL of tab i of w\n/);
+  assert.match(script, /if u contains "\:\/\/instagram\.com\/" or u contains "\.instagram\.com\/" then close tab i of w/);
   assert.doesNotMatch(script, /every tab of every window whose/);
-  // every if, tell and repeat is closed again
+  // every block it opens is closed again (the one-line "if ... then close" needs no end if)
   for (const [open, close] of [["if application", "end if"], ["tell application", "end tell"], ["repeat with", "end repeat"]])
     assert.equal(script.split(open).length, script.split(close).length, open);
 });

@@ -17,17 +17,24 @@ export const appleScriptTabFilter = (domain: string) => `(URL contains "://${dom
 /** Browsers on macOS that let another app close their tabs through AppleScript */
 export const MAC_BROWSERS = ["Google Chrome", "Brave Browser", "Microsoft Edge", "Chromium", "Vivaldi", "Safari"];
 
+/** The test a tab's URL must pass to be closed: that host or a subdomain of it (see appleScriptTabFilter) */
+const appleScriptUrlTest = (domain: string) => `u contains "://${domain}/" or u contains ".${domain}/"`;
+
 /**
  * The AppleScript that closes a site's tabs in every running browser, one line per -e.
- * Window by window: in "every tab of every window whose ..." the filter binds to the windows, which have
- * no URL, so it matched nothing and closed nothing, without any error.
+ * Tab by tab, from the last to the first so the indexes stay valid: this is the form tried by hand in
+ * Chrome on macOS that closed the tab. "every tab of every window whose ..." binds the filter to the
+ * windows, which have no URL, so it matched nothing and closed nothing, without any error.
  */
 export const macCloseScript = (domain: string): string[] =>
   MAC_BROWSERS.flatMap((app) => [
     `if application "${app}" is running then`,
     `tell application "${app}"`,
     "repeat with w in windows",
-    `close (every tab of w whose ${appleScriptTabFilter(domain)})`,
+    "repeat with i from (count tabs of w) to 1 by -1",
+    "set u to URL of tab i of w",
+    `if ${appleScriptUrlTest(domain)} then close tab i of w`,
+    "end repeat",
     "end repeat",
     "end tell",
     "end if",
