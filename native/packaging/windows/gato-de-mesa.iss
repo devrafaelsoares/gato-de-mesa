@@ -5,7 +5,9 @@
 ; O resultado vai para native\packaging\windows\Output\GatoDeMesa-Setup-<versão>.exe
 
 #define AppName "Gato de Mesa"
-#define AppVersion "0.1.0"
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
 #define AppExe "gato-de-mesa.exe"
 #ifndef BuildDir
   #define BuildDir "..\..\build\Release"

@@ -1,10 +1,10 @@
-# Publishes the browser demo to GitHub Pages.
+# Publishes the browser demo and the download page (/instalar/) to GitHub Pages.
 name: pages
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "static/**", "package.json", ".github/workflows/pages.yml"]
+    paths: ["src/**", "static/**", "extension/**", "tools/stamp-web.cjs", "package.json", ".github/workflows/pages.yml"]
 permissions:
   contents: read
   pages: write
@@ -17,9 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm ci --ignore-scripts
       - run: npm run web
+      # the browser extension, ready to download from the page
+      - run: cd extension && zip -qr ../site/gato-de-mesa-extensao.zip .
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deploy

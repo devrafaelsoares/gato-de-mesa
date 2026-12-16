@@ -1,27 +1,94 @@
-# Builds the Windows installer on a real Windows machine (the native
-# keyboard hook must be compiled there) and signs it when a certificate
-# is configured. Signed builds are what keep antivirus and SmartScreen quiet.
+# Builds the downloads for every system and publishes them as a GitHub release.
+# Push a tag (git tag v0.1.0 && git push origin v0.1.0) to publish; "Run workflow" only builds.
+# The download page (GitHub Pages, /instalar/) links to releases/latest/download/<name>,
+# so the file names below must stay the same from one version to the next.
 name: release
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm ci
-      - run: npm run build
-      # CSC_LINK: the .pfx certificate (base64), CSC_KEY_PASSWORD: its password.
-      # Without them the installer is built unsigned.
-      - run: npx electron-builder --win nsis --publish never
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - run: cmake -S native -B native/build -A x64
+      - run: cmake --build native/build --config Release
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = "0.1.0" }
+          & $iscc /Q "/DAppVersion=$version" "/DBuildDir=..\..\build\Release" "/FGatoDeMesa-Setup" native/packaging/windows/gato-de-mesa.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: gato-de-mesa-windows
-          path: release/*.exe
+          name: windows
+          path: native/packaging/windows/Output/GatoDeMesa-Setup.exe
+
+  linux:
+    # an older system, so the program runs on older distributions too (glibc)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev
+      - run: make -C native -j4 build/gato-de-mesa
+      - name: Package
+        run: |
+          d=gato-de-mesa
+          mkdir $d
+          cp native/build/gato-de-mesa $d/
+          cp -r native/assets $d/assets
+          cp -r extension $d/extension
+          cp native/packaging/linux/gato-de-mesa.desktop native/packaging/linux/instalar.sh $d/
+          chmod +x $d/instalar.sh $d/gato-de-mesa
+          tar czf gato-de-mesa-linux-x64.tar.gz $d
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: gato-de-mesa-linux-x64.tar.gz
+
+  macos:
+    # there is no native cat for macOS yet: the Electron version, for Apple Silicon and Intel
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: release/*.dmg
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd extension && zip -r ../gato-de-mesa-extensao.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: gato-de-mesa-extensao.zip
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos, extension]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "Gato de Mesa ${{ github.ref_name }}" --generate-notes

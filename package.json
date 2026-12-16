@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "dist": "npm run build && electron-builder",
     "sprites": "esbuild tools/export-sprites/page.ts --bundle --format=iife --outfile=tools/export-sprites/page.js && electron tools/export-sprites/main.cjs",
-    "web": "esbuild src/web/main.ts --bundle --minify --format=iife --target=es2020 --outfile=site/app.js && cp static/web/index.html static/cat.css static/panel.css site/ && node tools/stamp-web.cjs",
-    "test": "esbuild test/*.test.ts --bundle --platform=node --format=cjs --outdir=build-test --log-level=warning && node --test build-test/"
+    "web": "esbuild src/web/main.ts --bundle --minify --format=iife --target=es2020 --outfile=site/app.js && cp static/web/index.html static/cat.css static/panel.css site/ && mkdir -p site/instalar && cp static/web/instalar/* site/instalar/ && node tools/stamp-web.cjs",
+    "test": "esbuild test/*.test.ts --bundle --platform=node --format=cjs --outdir=build-test --log-level=warning && node --test build-test/*.test.js"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -52,6 +52,20 @@
       ],
       "icon": "build/icon.png",
       "publisherName": "Gato de Mesa"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "artifactName": "GatoDeMesa-macOS-${arch}.${ext}",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "No modo estudo, o gato fecha as abas dos sites da sua lista no navegador.",
+        "LSUIElement": true
+      }
+    },
+    "dmg": {
+      "title": "Gato de Mesa"
     },
     "directories": {
       "output": "release",

@@ -315,7 +315,7 @@ double SettingsPanel::visual(Ctx& c, double y) {
     }
     if (c.img) {
       // linear-gradient(160deg, body 0 55%, belly 55% 100%)
-      const double dx = std::sin(160 * M_PI / 180), dy = -std::cos(160 * M_PI / 180);
+      const double dx = std::sin(160 * 3.14159265358979 / 180), dy = -std::cos(160 * 3.14159265358979 / 180);
       const double len = 2 * r * (std::abs(dx) + std::abs(dy));
       const Mat inv = c.m().inverse();
       const uint32_t a = P(k.body), b = P(k.belly);
