@@ -43,11 +43,6 @@ const std::vector<Known>& known() {
   return k;
 }
 
-std::string env(const char* name) {
-  const char* v = std::getenv(name);
-  return v ? v : "";
-}
-
 #ifdef _WIN32
 std::wstring wide(const std::string& s) {
   if (s.empty()) return L"";
@@ -76,6 +71,11 @@ bool onPath(const std::string& bin) {
 #endif
 
 }  // namespace
+
+std::string env(const char* name) {
+  const char* v = std::getenv(name);
+  return v ? v : "";
+}
 
 double wallMs() {
   using namespace std::chrono;

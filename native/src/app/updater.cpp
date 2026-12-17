@@ -739,8 +739,8 @@ void Updater::runDownloadAndInstall() {
     return failInstall("Instalador não encontrado no pacote.");
   }
 
-  const char* envPrefix = std::getenv("PREFIX");
-  std::string prefix = (envPrefix && *envPrefix) ? envPrefix : (homeDir() + "/.local");
+  const std::string envPrefix = env("PREFIX");
+  std::string prefix = envPrefix.empty() ? (homeDir() + "/.local") : envPrefix;
   std::string binPath = prefix + "/bin/gato-de-mesa";
   if (!spawnDetached({"sh", "-c",
                       "sleep 0.35; sh \"$1\" >/dev/null 2>&1 && nohup \"$2\" >/dev/null 2>&1 & rm -rf \"$3\"",

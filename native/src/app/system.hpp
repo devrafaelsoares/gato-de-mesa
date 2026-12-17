@@ -33,6 +33,7 @@ bool openWithSystem(const std::string& target);
 std::string extensionDir(const std::string& assetDir);
 /** Whole file, or nullopt */
 std::optional<std::string> readFile(const std::string& path);
+std::string env(const char* name);
 std::string homeDir();
 bool exists(const std::string& path);
 

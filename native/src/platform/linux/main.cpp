@@ -70,10 +70,7 @@ void callRunningCat() {
 /** A desktop notification, without a shell */
 void notify(const char* title, const char* body) {
   std::fprintf(stderr, "%s: %s\n", title, body);
-  if (fork() == 0) {
-    execlp("notify-send", "notify-send", "-a", "Gato de Mesa", title, body, static_cast<char*>(nullptr));
-    _exit(127);
-  }
+  gato::spawnDetached({"notify-send", "-a", "Gato de Mesa", title, body});
 }
 
 }  // namespace

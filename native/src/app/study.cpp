@@ -69,11 +69,6 @@ bool isBrowser(std::string name) {
   return std::any_of(std::begin(names), std::end(names), [&](const char* b) { return name.find(b) != std::string::npos; });
 }
 
-std::string env(const char* name) {
-  const char* v = std::getenv(name);
-  return v ? v : "";
-}
-
 /** The files the installer page is made of, and nothing else from disk */
 const std::map<std::string, std::pair<std::string, std::string>>& pageFiles() {
   static const std::map<std::string, std::pair<std::string, std::string>> files = {

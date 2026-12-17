@@ -579,9 +579,12 @@ double SettingsPanel::footer(Ctx& c, double y) {
 
   const UpdateInfo& u = model_.update;
   const double boxH = footerUpdaterHeight() - 8;
+  auto cardBox = [&](uint32_t border, uint32_t bg, double bgAlpha = 1.0) {
+    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(border));
+    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(bg, bgAlpha));
+  };
   if (u.status == UpdateStatus::Available && !u.latestVersion.empty()) {
-    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(0xc1d4af));
-    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xeef4e6));
+    cardBox(0xc1d4af, 0xeef4e6);
     const double btnW = measure(700, 12, "Atualizar") + 20;
     if (c.img) {
       text(*c.img, 700, 13, LEFT + 10, y + 6, 16, "Nova versão v" + u.latestVersion, INK);
@@ -590,8 +593,7 @@ double SettingsPanel::footer(Ctx& c, double y) {
     cap(c, "update-install", LEFT + WIDTH - btnW - 8, y + (boxH - 28) / 2.0, btnW, 28, "Atualizar", false,
         [this] { if (on_.installUpdate) on_.installUpdate(); });
   } else if (u.status == UpdateStatus::Downloading) {
-    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(MAT_DEEP));
-    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfffdf8, 0.72));
+    cardBox(MAT_DEEP, 0xfffdf8, 0.72);
     const int pct = std::clamp(u.progress, 0, 100);
     if (c.img) {
       text(*c.img, 400, 12, LEFT + 10, y + 7, 15, "Baixando v" + u.latestVersion + "...", MUTED);
@@ -602,8 +604,7 @@ double SettingsPanel::footer(Ctx& c, double y) {
       if (pct > 0) c.fill(Path().roundRect(LEFT + 10, y + 26, barW * pct / 100.0, 6, 3), P(OK));
     }
   } else if (u.status == UpdateStatus::Error) {
-    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(0xebbfb7));
-    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfceae6));
+    cardBox(0xebbfb7, 0xfceae6);
     if (c.img) {
       const std::string err = u.error.empty() ? "Erro ao verificar atualização." : u.error;
       text(*c.img, 400, 11, LEFT + 10, y + 6, 14, err, PROBLEM);
@@ -619,8 +620,7 @@ double SettingsPanel::footer(Ctx& c, double y) {
       text(*c.img, 700, 11, LEFT + 16 + rW, y + 26, 14, "Abrir site", INK);
     }
   } else {
-    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(MAT_DEEP));
-    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfffdf8, 0.72));
+    cardBox(MAT_DEEP, 0xfffdf8, 0.72);
     std::string msg;
     if (u.status == UpdateStatus::Checking) msg = "v" + u.currentVersion + " · Verificando...";
     else if (u.status == UpdateStatus::Installing) msg = "Instalando atualização...";
