@@ -53,13 +53,17 @@ export class LinuxEvdevInput implements InputSource {
 
   /** Keyboards and pointers, from the kernel's device list */
   private inputDevices(): Device[] {
-    return readFileSync("/proc/bus/input/devices", "utf8")
+    let raw = "";
+    try { raw = readFileSync("/proc/bus/input/devices", "utf8"); } catch { return []; }
+    return raw
       .split("\n\n")
       .map((block) => ({
         name: /N: Name="(.*)"/.exec(block)?.[1] ?? "",
         handlers: /H: Handlers=(.*)/.exec(block)?.[1] ?? "",
         // "B: KEY=" lists 64-bit hex words, most significant first
-        keys: (/B: KEY=(.*)/.exec(block)?.[1] ?? "0").trim().split(/\s+/).reduce((acc, w) => (acc << 64n) | BigInt(`0x${w}`), 0n),
+        keys: (/B: KEY=(.*)/.exec(block)?.[1] ?? "0").trim().split(/\s+/)
+          .filter((w) => /^[0-9a-f]+$/i.test(w))
+          .reduce((acc, w) => (acc << 64n) | BigInt(`0x${w}`), 0n),
       }))
       .filter((d) => /\b(kbd|mouse\d+)\b/.test(d.handlers))
       .map((d) => ({ ...d, event: /event\d+/.exec(d.handlers)?.[0] }))
@@ -73,10 +77,10 @@ export class LinuxEvdevInput implements InputSource {
     // the keyboard once more than four devices are open
     const reader = spawn("cat", [device.path], { stdio: ["ignore", "pipe", "pipe"] });
     const touch = { active: false, x: NaN, y: NaN };
-    let pending = Buffer.alloc(0);
+    let pending: Buffer = Buffer.alloc(0);
 
     reader.stdout!.on("data", (chunk: Buffer) => {
-      pending = Buffer.concat([pending, chunk]);
+      pending = pending.length === 0 ? chunk : Buffer.concat([pending, chunk]);
       while (pending.length >= EVENT_SIZE) {
         const base = EVENT_SIZE - 8;
         const type = pending.readUInt16LE(base);
@@ -95,6 +99,9 @@ export class LinuxEvdevInput implements InputSource {
     reader.stderr!.on("data", (msg: Buffer) => {
       if (/permiss|denied/i.test(msg.toString())) this.onDenied(device.path);
     });
+    const forget = () => { this.readers = this.readers.filter((r) => r !== reader); };
+    reader.on("error", forget);
+    reader.on("close", forget);
     this.readers.push(reader);
   }
 
