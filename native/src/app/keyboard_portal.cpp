@@ -81,7 +81,7 @@ struct Reader {
   size_t at;
   bool ok = true;
   void align(size_t n) { while (at % n) at++; }
-  bool need(size_t n) { if (at + n > b.size()) ok = false; return ok; }
+  bool need(size_t n) { if (at > b.size() || n > b.size() - at) ok = false; return ok; }
   uint8_t u8() { return need(1) ? static_cast<uint8_t>(b[at++]) : 0; }
   uint32_t u32() {
     align(4);

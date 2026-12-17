@@ -161,7 +161,12 @@ bool spawnDetached(const std::vector<std::string>& args) {
     setsid();
     if (fork() != 0) _exit(0);
     const int null = open("/dev/null", O_RDWR);
-    if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
+    if (null >= 0) {
+      dup2(null, 0);
+      dup2(null, 1);
+      dup2(null, 2);
+      if (null > 2) close(null);
+    }
     execvp(argv[0], argv.data());
     const int err = errno;
     if (write(ready[1], &err, sizeof err) < 0) {}

@@ -44,7 +44,7 @@ std::vector<Listed> listDevices() {
   };
   while (std::getline(in, line)) {
     if (line.empty()) { flush(); continue; }
-    if (line.rfind("N: Name=\"", 0) == 0) cur.name = line.substr(9, line.size() - 10);
+    if (line.rfind("N: Name=\"", 0) == 0 && line.size() >= 10) cur.name = line.substr(9, line.size() - 10);
     else if (line.rfind("H: Handlers=", 0) == 0) cur.handlers = line.substr(12);
     else if (line.rfind("B: KEY=", 0) == 0) cur.keys = line.substr(7);
   }
@@ -68,7 +68,11 @@ void EvdevInput::start(Emit emit) {
     // "B: KEY=" lists hex words, most significant first
     std::istringstream words(d.keys);
     std::string w;
-    while (words >> w) dev.keyWords.insert(dev.keyWords.begin(), std::stoull(w, nullptr, 16));
+    while (words >> w) {
+      char* end = nullptr;
+      const unsigned long long mask = std::strtoull(w.c_str(), &end, 16);
+      if (end != w.c_str() && *end == '\0') dev.keyWords.insert(dev.keyWords.begin(), mask);
+    }
     dev.fd = open(dev.path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (dev.fd < 0) {
       if (errno == EACCES || errno == EPERM) onDenied_(dev.path);

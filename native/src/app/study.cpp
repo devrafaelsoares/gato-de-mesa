@@ -49,8 +49,10 @@ void trace(const std::string& line) {
   if (!f) return;
   if (std::ftell(f) > 256 * 1024) { std::fclose(f); f = std::fopen(file.c_str(), "w"); if (!f) return; }
   const std::time_t t = std::time(nullptr);
+  std::tm tm{};
+  localtime_r(&t, &tm);
   char stamp[16];
-  std::strftime(stamp, sizeof stamp, "%H:%M:%S", std::localtime(&t));
+  std::strftime(stamp, sizeof stamp, "%H:%M:%S", &tm);
   std::fprintf(f, "%s %s\n", stamp, line.c_str());
   std::fclose(f);
 #else
