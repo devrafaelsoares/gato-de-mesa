@@ -281,6 +281,7 @@ std::optional<BrowserSession> cachedSession(const fs::path& file, double mtime, 
   auto bytes = readFile(key);
   if (!bytes) return std::nullopt;
   BrowserSession s = parse(*bytes);
+  if (parsed.size() >= 16) parsed.clear();
   parsed[key] = {mtime, s};
   return s;
 }
