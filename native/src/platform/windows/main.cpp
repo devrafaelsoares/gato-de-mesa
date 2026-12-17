@@ -127,6 +127,42 @@ class HookInput : public InputSource {
 /** A second launch asks the running cat to come back */
 constexpr UINT WM_CALL_BACK = WM_APP + 1;
 
+struct DibSurface {
+  HDC dc = nullptr;
+  HBITMAP dib = nullptr;
+  HGDIOBJ oldBmp = nullptr;
+  void* bits = nullptr;
+  int w = 0, h = 0;
+
+  ~DibSurface() { clear(); }
+  void releaseDib() {
+    if (dc && oldBmp) { SelectObject(dc, oldBmp); oldBmp = nullptr; }
+    if (dib) { DeleteObject(dib); dib = nullptr; }
+    bits = nullptr;
+    w = h = 0;
+  }
+  void clear() {
+    releaseDib();
+    if (dc) { DeleteDC(dc); dc = nullptr; }
+  }
+  void ensure(int nw, int nh) {
+    if (w == nw && h == nh && bits) return;
+    releaseDib();
+    if (!dc) dc = CreateCompatibleDC(nullptr);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = nw;
+    bi.bmiHeader.biHeight = -nh;  // top-down rows, like Image
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (dib) oldBmp = SelectObject(dc, dib);
+    w = nw;
+    h = nh;
+  }
+};
+
 class Win32Window : public CatWindow {
  public:
   bool create(HINSTANCE inst) {
@@ -150,17 +186,7 @@ class Win32Window : public CatWindow {
   void resize(int width, int height) override {
     w_ = width;
     h_ = height;
-    if (dib_) DeleteObject(dib_);
-    if (!memDC_) memDC_ = CreateCompatibleDC(nullptr);
-    BITMAPINFO bi{};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w_;
-    bi.bmiHeader.biHeight = -h_;  // top-down rows, like Image
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-    dib_ = CreateDIBSection(memDC_, &bi, DIB_RGB_COLORS, &bits_, nullptr, 0);
-    SelectObject(memDC_, dib_);
+    catSurf_.ensure(w_, h_);
     SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, w_, h_, SWP_NOMOVE | SWP_NOACTIVATE);
     if (!shown_) {
       ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
@@ -193,14 +219,14 @@ class Win32Window : public CatWindow {
   }
 
   void present(const Image& frame) override {
-    if (!bits_ || frame.w != w_ || frame.h != h_) return;
+    if (!catSurf_.bits || frame.w != w_ || frame.h != h_) return;
     // premultiplied BGRA is exactly what a layered window wants
-    std::memcpy(bits_, frame.px.data(), frame.px.size() * 4);
+    std::memcpy(catSurf_.bits, frame.px.data(), frame.px.size() * 4);
     POINT src{0, 0}, dst{x_, y_};
     SIZE size{w_, h_};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     HDC screen = GetDC(nullptr);
-    UpdateLayeredWindow(hwnd_, screen, &dst, &size, memDC_, &src, 0, &blend, ULW_ALPHA);
+    UpdateLayeredWindow(hwnd_, screen, &dst, &size, catSurf_.dc, &src, 0, &blend, ULW_ALPHA);
     ReleaseDC(nullptr, screen);
   }
 
@@ -217,28 +243,14 @@ class Win32Window : public CatWindow {
       panelShownAt_ = monotonicMs();
       panelTracking_ = false;
     }
-    if (panelW_ != frame.w || panelH_ != frame.h) {
-      if (panelDib_) DeleteObject(panelDib_);
-      if (!panelDC_) panelDC_ = CreateCompatibleDC(nullptr);
-      BITMAPINFO bi{};
-      bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bi.bmiHeader.biWidth = frame.w;
-      bi.bmiHeader.biHeight = -frame.h;
-      bi.bmiHeader.biPlanes = 1;
-      bi.bmiHeader.biBitCount = 32;
-      bi.bmiHeader.biCompression = BI_RGB;
-      panelDib_ = CreateDIBSection(panelDC_, &bi, DIB_RGB_COLORS, &panelBits_, nullptr, 0);
-      SelectObject(panelDC_, panelDib_);
-      panelW_ = frame.w;
-      panelH_ = frame.h;
-    }
-    if (!panelBits_) return;
-    std::memcpy(panelBits_, frame.px.data(), frame.px.size() * 4);
+    panelSurf_.ensure(frame.w, frame.h);
+    if (!panelSurf_.bits) return;
+    std::memcpy(panelSurf_.bits, frame.px.data(), frame.px.size() * 4);
     POINT src{0, 0}, dst{x, y};
     SIZE size{frame.w, frame.h};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     HDC screen = GetDC(nullptr);
-    UpdateLayeredWindow(panel_, screen, &dst, &size, panelDC_, &src, 0, &blend, ULW_ALPHA);
+    UpdateLayeredWindow(panel_, screen, &dst, &size, panelSurf_.dc, &src, 0, &blend, ULW_ALPHA);
     ReleaseDC(nullptr, screen);
   }
 
@@ -247,10 +259,7 @@ class Win32Window : public CatWindow {
     HWND w = panel_;
     panel_ = nullptr;
     DestroyWindow(w);
-    if (panelDib_) DeleteObject(panelDib_);
-    panelDib_ = nullptr;
-    panelBits_ = nullptr;
-    panelW_ = panelH_ = 0;
+    panelSurf_.releaseDib();
   }
 
   double uiScale() override {
@@ -273,28 +282,14 @@ class Win32Window : public CatWindow {
       if (!overlay_) return;
       ShowWindow(overlay_, SW_SHOWNOACTIVATE);
     }
-    if (overlayW_ != frame.w || overlayH_ != frame.h) {
-      if (overlayDib_) DeleteObject(overlayDib_);
-      if (!overlayDC_) overlayDC_ = CreateCompatibleDC(nullptr);
-      BITMAPINFO bi{};
-      bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bi.bmiHeader.biWidth = frame.w;
-      bi.bmiHeader.biHeight = -frame.h;
-      bi.bmiHeader.biPlanes = 1;
-      bi.bmiHeader.biBitCount = 32;
-      bi.bmiHeader.biCompression = BI_RGB;
-      overlayDib_ = CreateDIBSection(overlayDC_, &bi, DIB_RGB_COLORS, &overlayBits_, nullptr, 0);
-      SelectObject(overlayDC_, overlayDib_);
-      overlayW_ = frame.w;
-      overlayH_ = frame.h;
-    }
-    if (!overlayBits_) return;
-    std::memcpy(overlayBits_, frame.px.data(), frame.px.size() * 4);
+    overlaySurf_.ensure(frame.w, frame.h);
+    if (!overlaySurf_.bits) return;
+    std::memcpy(overlaySurf_.bits, frame.px.data(), frame.px.size() * 4);
     POINT src{0, 0}, dst{x, y};
     SIZE size{frame.w, frame.h};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     HDC screen = GetDC(nullptr);
-    UpdateLayeredWindow(overlay_, screen, &dst, &size, overlayDC_, &src, 0, &blend, ULW_ALPHA);
+    UpdateLayeredWindow(overlay_, screen, &dst, &size, overlaySurf_.dc, &src, 0, &blend, ULW_ALPHA);
     ReleaseDC(nullptr, screen);
   }
 
@@ -302,10 +297,7 @@ class Win32Window : public CatWindow {
     if (!overlay_) return;
     DestroyWindow(overlay_);
     overlay_ = nullptr;
-    if (overlayDib_) DeleteObject(overlayDib_);
-    overlayDib_ = nullptr;
-    overlayBits_ = nullptr;
-    overlayW_ = overlayH_ = 0;
+    overlaySurf_.releaseDib();
   }
 
   static void registerPanel(HINSTANCE inst) {
@@ -412,23 +404,15 @@ class Win32Window : public CatWindow {
   }
 
   HWND overlay_ = nullptr;
-  HDC overlayDC_ = nullptr;
-  HBITMAP overlayDib_ = nullptr;
-  void* overlayBits_ = nullptr;
-  int overlayW_ = 0, overlayH_ = 0;
+  DibSurface overlaySurf_;
 
   HWND panel_ = nullptr;
-  HDC panelDC_ = nullptr;
-  HBITMAP panelDib_ = nullptr;
-  void* panelBits_ = nullptr;
-  int panelW_ = 0, panelH_ = 0;
+  DibSurface panelSurf_;
   double panelShownAt_ = 0;
   bool panelTracking_ = false;
 
   HWND hwnd_ = nullptr;
-  HDC memDC_ = nullptr;
-  HBITMAP dib_ = nullptr;
-  void* bits_ = nullptr;
+  DibSurface catSurf_;
   int w_ = 1, h_ = 1, x_ = 0, y_ = 0;
   bool shown_ = false, running_ = true;
   CatApp* app_ = nullptr;
@@ -462,8 +446,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
   // --instalar: the browser extension's installer page; served by the cat, so a running one is used
   const bool installer = cmdLine && wcsstr(cmdLine, L"--instalar") != nullptr;
   // one cat at a time: a second launch just quits
-  CreateMutexW(nullptr, TRUE, L"GatoDeMesa.SingleInstance");
+  HANDLE singleMutex = CreateMutexW(nullptr, TRUE, L"GatoDeMesa.SingleInstance");
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (singleMutex) CloseHandle(singleMutex);
     if (installer) openWithSystem("http://127.0.0.1:" + std::to_string(FOCUS_BRIDGE_PORT) + "/instalar");
     // otherwise the running cat comes back to the monitor the pointer is on
     else if (HWND running = FindWindowW(L"GatoDeMesa", nullptr)) PostMessageW(running, WM_CALL_BACK, 0, 0);
@@ -487,10 +472,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
   MSG msg;
   while (window.running()) {
     const double wait = app.tick(monotonicMs());
-    LARGE_INTEGER due;
-    due.QuadPart = -static_cast<LONGLONG>(wait * 10000);  // 100 ns units, relative
-    SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
-    MsgWaitForMultipleObjectsEx(1, &timer, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    if (timer) {
+      LARGE_INTEGER due;
+      due.QuadPart = -static_cast<LONGLONG>(wait * 10000);  // 100 ns units, relative
+      SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+      MsgWaitForMultipleObjectsEx(1, &timer, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    } else {
+      MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(std::max(1.0, wait)), QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
       if (msg.message == WM_QUIT) window.quit();
       TranslateMessage(&msg);
@@ -498,6 +487,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     }
   }
   app.stop();
-  CloseHandle(timer);
+  if (timer) CloseHandle(timer);
+  if (singleMutex) CloseHandle(singleMutex);
   return 0;
 }
