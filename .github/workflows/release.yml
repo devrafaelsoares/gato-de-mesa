@@ -35,8 +35,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S native -B native/build -A x64
-      - run: cmake --build native/build --config Release --parallel
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          $version = "$env:TAG" -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = "0.1.0" }
+          cmake -S native -B native/build -A x64 "-DGATO_VERSION=$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build native/build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -60,7 +67,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev
-      - run: make -C native -j"$(nproc)" build/gato-de-mesa
+      - name: Build
+        run: |
+          version="${TAG#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || version="0.1.0"
+          make -C native -j"$(nproc)" GATO_VERSION="$version" build/gato-de-mesa
       - name: Package
         run: |
           d=gato-de-mesa
@@ -93,6 +104,13 @@ jobs:
             ~/Library/Caches/electron-builder
           key: electron-mac-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
+      - name: Set version
+        if: env.TAG != ''
+        run: |
+          version="${TAG#v}"
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            node -e 'const f="package.json",p=require("./"+f);p.version=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(p,null,2))' "$version"
+          fi
       - run: npm run build
       # With an Apple Developer ID in the secrets the app is signed and notarized, and Gatekeeper
       # opens it without a warning. Without them it is signed ad hoc, and the download page

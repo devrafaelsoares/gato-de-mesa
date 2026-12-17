@@ -4,9 +4,18 @@ import { DESK_COLORS, SIZES } from "../domain/catalog";
 import { MAX_BLOCKED, normalizeDomain, targetOf } from "../domain/focus";
 import type { ThemeChoice } from "../domain/theme";
 import type { Devices, Settings, Size, Skin } from "../domain/types";
+import type { UpdateState } from "../domain/updater";
 
 export type PointerKind = "auto" | "mouse" | "touchpad";
-export type PanelAction = "editor" | "quit" | "keyControl" | "close" | "installExtension";
+export type PanelAction =
+  | "editor"
+  | "quit"
+  | "keyControl"
+  | "close"
+  | "installExtension"
+  | "checkUpdate"
+  | "installUpdate"
+  | "openRelease";
 
 export interface PanelModel {
   settings: Settings;
@@ -16,6 +25,8 @@ export interface PanelModel {
   can: { size: boolean; editor: boolean; study: boolean; keyControl: boolean; extension: boolean; greenScreen: boolean; quit: boolean };
   /** Desktop only: whether the browser extension has talked to the cat lately */
   extension?: { connected: boolean };
+  /** Desktop only: auto-update status */
+  update?: UpdateState;
   /** Browser only: draw a mouse or a touchpad */
   pointerKind?: PointerKind;
 }
@@ -93,9 +104,46 @@ export class SettingsPanel {
       return `<button class="cap tab" role="tab" id="tab-${t.id}" aria-selected="${on}" aria-controls="pane" tabindex="${on ? 0 : -1}" data-tab="${t.id}" data-focus="tab-${t.id}">${ICONS[t.id]}${t.name}</button>`;
     }).join("");
     const pane = this.tab === "visual" ? this.visual(m) : this.tab === "gato" ? this.cat(m) : this.study(m);
-    const quit = m.can.quit ? `<footer><button class="quit" data-act="quit" data-focus="quit">Sair do Gato de Mesa</button></footer>` : "";
+    const updater = m.update ? this.updaterBar(m.update) : "";
+    const quit = m.can.quit || m.update
+      ? `<footer>${updater}${m.can.quit ? `<button class="quit" data-act="quit" data-focus="quit">Sair do Gato de Mesa</button>` : ""}</footer>`
+      : "";
     return `<div class="tabs" role="tablist" aria-label="Ajustes do gato">${tablist}</div>
       <section id="pane" role="tabpanel" aria-labelledby="tab-${this.tab}">${pane}</section>${quit}`;
+  }
+
+  private updaterBar(u: UpdateState): string {
+    const v = esc(u.currentVersion);
+    if (u.status === "available" && u.latestVersion) {
+      return `<div class="updater available">
+        <span class="updater-info"><span class="updater-title">Nova versão v${esc(u.latestVersion)}</span><span class="updater-ver">Atual: v${v}</span></span>
+        <button class="cap updater-btn" data-act="installUpdate" data-focus="update-install">Atualizar</button>
+      </div>`;
+    }
+    if (u.status === "downloading") {
+      const pct = Math.max(0, Math.min(100, u.progress ?? 0));
+      return `<div class="updater">
+        <div class="updater-row"><span class="updater-ver">Baixando v${esc(u.latestVersion ?? "")}…</span><span class="updater-ver">${pct}%</span></div>
+        <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      </div>`;
+    }
+    if (u.status === "installing") {
+      return `<div class="updater"><div class="updater-row"><span class="updater-ver">Instalando atualização…</span></div></div>`;
+    }
+    if (u.status === "checking") {
+      return `<div class="updater"><div class="updater-row"><span class="updater-ver">v${v} · Verificando…</span></div></div>`;
+    }
+    if (u.status === "error") {
+      return `<div class="updater error">
+        <p class="updater-err">${esc(u.error || "Erro ao verificar atualização.")}</p>
+        <div class="updater-actions">
+          <button class="updater-link" data-act="checkUpdate" data-focus="update-retry">Tentar de novo</button>
+          <button class="updater-link" data-act="openRelease" data-focus="update-site">Abrir site</button>
+        </div>
+      </div>`;
+    }
+    const label = u.status === "up-to-date" ? `Tudo atualizado · v${v}` : `Versão ${v}`;
+    return `<div class="updater"><div class="updater-row"><span class="updater-ver">${label}</span><button class="updater-link" data-act="checkUpdate" data-focus="update-check">Verificar</button></div></div>`;
   }
 
   private visual(m: PanelModel): string {

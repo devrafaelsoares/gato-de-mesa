@@ -9,6 +9,7 @@
 #include "panel.hpp"
 #include "ports.hpp"
 #include "study.hpp"
+#include "updater.hpp"
 
 namespace gato {
 
@@ -89,6 +90,8 @@ class CatApp {
   HackerTerminal hacker_;
   /** Study mode, the browser extension's bridge and its installer page */
   Study study_;
+  /** Background GitHub Releases auto-updater */
+  Updater updater_;
   /** The settings panel, beside the cat: the same one as the TS version */
   SettingsPanel panel_;
   int panelX_ = 0, panelY_ = 0, panelBottom_ = 0;

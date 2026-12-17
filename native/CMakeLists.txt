@@ -14,8 +14,9 @@ if(WIN32)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   # the icon (window, taskbar, shortcuts, "Aplicativos instalados"), version details and manifest
   add_executable(gato-de-mesa WIN32 ${SHARED} src/platform/windows/main.cpp packaging/windows/gato-de-mesa.rc)
-  target_compile_definitions(gato-de-mesa PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-  target_link_libraries(gato-de-mesa PRIVATE user32 gdi32 shell32 ws2_32)
+  target_compile_definitions(gato-de-mesa PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
+    $<$<BOOL:${GATO_VERSION}>:GATO_VERSION="${GATO_VERSION}">)
+  target_link_libraries(gato-de-mesa PRIVATE user32 gdi32 shell32 ws2_32 winhttp)
   if(MSVC)
     target_compile_options(gato-de-mesa PRIVATE /utf-8 /W3)
     # the manifest comes from the .rc
@@ -28,6 +29,9 @@ else()
   find_package(Threads REQUIRED)
   file(GLOB LINUX src/platform/linux/*.cpp)
   add_executable(gato-de-mesa ${SHARED} ${LINUX})
+  if(GATO_VERSION)
+    target_compile_definitions(gato-de-mesa PRIVATE GATO_VERSION="${GATO_VERSION}")
+  endif()
   target_link_libraries(gato-de-mesa PRIVATE X11::X11 X11::Xext Threads::Threads)
 endif()
 

@@ -80,6 +80,7 @@ CatApp::CatApp(std::string assetDir, SettingsStore& store, InputSource& input, C
                            return hacker_.play(site, mode, std::move(onClose), now_);
                          },
                          [this] { return hacker_.busy(now_); }, [this] { return panel_.isOpen() && panel_.wantsKeyboard(); }}),
+      updater_(loadConfig(assetDir)),
       panel_(assetDir) {}
 
 std::pair<int, int> CatApp::size() const {
@@ -157,7 +158,8 @@ void CatApp::callBack() {
 // ---------------------------------------------------------------- settings panel
 
 PanelModel CatApp::panelModel() const {
-  return {settings_, relay_.devices(), study_.statusLine(), study_.closedToday(), study_.extensionConnected(), study_.keyControlAvailable()};
+  return {settings_, relay_.devices(), study_.statusLine(), study_.closedToday(),
+          study_.extensionConnected(), study_.keyControlAvailable(), updater_.snapshot()};
 }
 
 void CatApp::togglePanel() {
@@ -178,6 +180,9 @@ void CatApp::togglePanel() {
   };
   on.close = [this] { closePanel(); };
   on.keyControl = [this] { study_.toggleKeyControl(); };
+  on.checkUpdate = [this] { updater_.check(true); panel_.setModel(panelModel()); };
+  on.installUpdate = [this] { updater_.downloadAndInstall(); panel_.setModel(panelModel()); };
+  on.openRelease = [this] { updater_.openReleasePage(); };
   const double scale = window_.uiScale();
   const auto [w, h] = size();
   const Point at = window_.position();
@@ -309,6 +314,20 @@ double CatApp::tick(double nowMs) {
   }
 
   const double studyWait = std::min(study_.tick(nowMs), hacker_.tick(nowMs));
+  if (updater_.tick(nowMs)) {
+    if (updater_.takeQuitRequested()) {
+      closePanel();
+      window_.quit();
+      return 0;
+    }
+    if (auto notice = updater_.takeAvailableNotice()) {
+      CatInput say;
+      say.type = CatInput::Type::Say;
+      say.label = *notice;
+      onInput(say);
+    }
+    if (panel_.isOpen()) panel_.setModel(panelModel());
+  }
   double wait = std::min({nextFrame_ - nowMs, nextCursorPoll_ - nowMs, studyWait});
   if (panel_.isOpen()) {
     // the study countdown and the extension's state keep moving while it is open

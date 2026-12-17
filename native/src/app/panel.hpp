@@ -13,6 +13,7 @@
 #include "../render/assets.hpp"
 #include "../render/canvas.hpp"
 #include "../render/motion.hpp"
+#include "updater.hpp"
 
 namespace gato {
 
@@ -24,6 +25,7 @@ struct PanelModel {
   bool extensionConnected = false;
   /** Wayland: the switch for pressing Ctrl+W through the system */
   bool keyControlAvailable = false;
+  UpdateInfo update;
 };
 
 struct PanelHandlers {
@@ -35,6 +37,9 @@ struct PanelHandlers {
   /** Esc, or a pick that ends the panel */
   std::function<void()> close;
   std::function<void()> keyControl;
+  std::function<void()> checkUpdate;
+  std::function<void()> installUpdate;
+  std::function<void()> openRelease;
 };
 
 enum class PanelKey { Escape, Enter, Backspace, Delete, Left, Right, Home, End, Tab };
@@ -88,6 +93,7 @@ class SettingsPanel {
 
   double layout(Ctx& c);
   double header(Ctx& c);
+  double footerUpdaterHeight() const;
   double footer(Ctx& c, double y);
   double visual(Ctx& c, double y);
   double cat(Ctx& c, double y);

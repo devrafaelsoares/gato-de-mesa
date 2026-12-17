@@ -1,6 +1,7 @@
 # Linux build. Windows builds with CMake (see CMakeLists.txt).
+GATO_VERSION ?= 0.1.0
 CXX ?= g++
-CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -DGATO_VERSION=\"$(GATO_VERSION)\"
 CORE := $(wildcard src/core/*.cpp) $(wildcard src/app/*.cpp) $(wildcard src/render/*.cpp)
 LINUX := $(wildcard src/platform/linux/*.cpp)
 BUILD := build

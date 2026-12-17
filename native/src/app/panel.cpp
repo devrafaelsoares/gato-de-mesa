@@ -563,10 +563,80 @@ double SettingsPanel::sites(Ctx& c, double y) {
                           : hint(c, y, problem_, PROBLEM);
 }
 
+double SettingsPanel::footerUpdaterHeight() const {
+  switch (model_.update.status) {
+    case UpdateStatus::Available: return 46 + 8;
+    case UpdateStatus::Downloading: return 40 + 8;
+    case UpdateStatus::Error: return 48 + 8;
+    default: return 32 + 8;
+  }
+}
+
 double SettingsPanel::footer(Ctx& c, double y) {
   y += 14;
   c.fill(Path().rect(LEFT, y, WIDTH, 1), P(MAT_DEEP));
   y += 11;
+
+  const UpdateInfo& u = model_.update;
+  const double boxH = footerUpdaterHeight() - 8;
+  if (u.status == UpdateStatus::Available && !u.latestVersion.empty()) {
+    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(0xc1d4af));
+    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xeef4e6));
+    const double btnW = measure(700, 12, "Atualizar") + 20;
+    if (c.img) {
+      text(*c.img, 700, 13, LEFT + 10, y + 6, 16, "Nova versão v" + u.latestVersion, INK);
+      text(*c.img, 400, 11, LEFT + 10, y + 24, 14, "Atual: v" + u.currentVersion, MUTED);
+    }
+    cap(c, "update-install", LEFT + WIDTH - btnW - 8, y + (boxH - 28) / 2.0, btnW, 28, "Atualizar", false,
+        [this] { if (on_.installUpdate) on_.installUpdate(); });
+  } else if (u.status == UpdateStatus::Downloading) {
+    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(MAT_DEEP));
+    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfffdf8, 0.72));
+    const int pct = std::clamp(u.progress, 0, 100);
+    if (c.img) {
+      text(*c.img, 400, 12, LEFT + 10, y + 7, 15, "Baixando v" + u.latestVersion + "...", MUTED);
+      const std::string pctStr = std::to_string(pct) + "%";
+      text(*c.img, 700, 12, LEFT + WIDTH - 10 - measure(700, 12, pctStr), y + 7, 15, pctStr, INK);
+      const double barW = WIDTH - 20;
+      c.fill(Path().roundRect(LEFT + 10, y + 26, barW, 6, 3), P(MAT_DEEP));
+      if (pct > 0) c.fill(Path().roundRect(LEFT + 10, y + 26, barW * pct / 100.0, 6, 3), P(OK));
+    }
+  } else if (u.status == UpdateStatus::Error) {
+    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(0xebbfb7));
+    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfceae6));
+    if (c.img) {
+      const std::string err = u.error.empty() ? "Erro ao verificar atualização." : u.error;
+      text(*c.img, 400, 11, LEFT + 10, y + 6, 14, err, PROBLEM);
+    }
+    const double rW = measure(700, 11, "Tentar de novo") + 12;
+    const double sW = measure(700, 11, "Abrir site") + 12;
+    hits_.push_back({"update-retry", LEFT + 6, y + 24, rW, 18, [this] { if (on_.checkUpdate) on_.checkUpdate(); }});
+    hits_.push_back({"update-site", LEFT + 10 + rW, y + 24, sW, 18, [this] { if (on_.openRelease) on_.openRelease(); }});
+    if (hover_ == "update-retry") c.fill(Path().roundRect(LEFT + 6, y + 24, rW, 18, 6), P(MAT_DEEP));
+    if (hover_ == "update-site") c.fill(Path().roundRect(LEFT + 10 + rW, y + 24, sW, 18, 6), P(MAT_DEEP));
+    if (c.img) {
+      text(*c.img, 700, 11, LEFT + 12, y + 26, 14, "Tentar de novo", INK);
+      text(*c.img, 700, 11, LEFT + 16 + rW, y + 26, 14, "Abrir site", INK);
+    }
+  } else {
+    c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(MAT_DEEP));
+    c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(0xfffdf8, 0.72));
+    std::string msg;
+    if (u.status == UpdateStatus::Checking) msg = "v" + u.currentVersion + " · Verificando...";
+    else if (u.status == UpdateStatus::Installing) msg = "Instalando atualização...";
+    else if (u.status == UpdateStatus::UpToDate) msg = "Tudo atualizado · v" + u.currentVersion;
+    else msg = "Versão " + u.currentVersion;
+    if (c.img) text(*c.img, 400, 12, LEFT + 10, y + 8, 15, msg, MUTED);
+    if (u.status != UpdateStatus::Checking && u.status != UpdateStatus::Installing) {
+      const double bW = measure(700, 12, "Verificar") + 12;
+      const double bx = LEFT + WIDTH - 6 - bW;
+      hits_.push_back({"update-check", bx, y + 5, bW, 22, [this] { if (on_.checkUpdate) on_.checkUpdate(); }});
+      if (hover_ == "update-check") c.fill(Path().roundRect(bx, y + 5, bW, 22, 6), P(MAT_DEEP));
+      if (c.img) text(*c.img, 700, 12, bx + 6, y + 8, 15, "Verificar", INK);
+    }
+  }
+  y += boxH + 8;
+
   const double h = 16 + 14 * LINE;
   const std::string id = "quit";
   hits_.push_back({id, LEFT, y, WIDTH, h, [this] { if (on_.quit) on_.quit(); }});
@@ -590,7 +660,7 @@ double SettingsPanel::layout(Ctx& c) {
   const double paneEnd = tab_ == Tab::Visual ? visual(measureOnly, top) : tab_ == Tab::Gato ? cat(measureOnly, top) : study(measureOnly, top);
   hits_.clear();
   paneContent_ = paneEnd + 4 - top;
-  const double footerH = 14 + 11 + 16 + 14 * LINE;
+  const double footerH = 14 + 11 + footerUpdaterHeight() + 16 + 14 * LINE;
   contentHeight_ = top + paneContent_ + footerH + PAD_BOTTOM + BODY;
   const double visible = std::max(160.0, std::min(contentHeight_, maxHeight_ / scale_)) - (top + footerH + PAD_BOTTOM + BODY);
   scroll_ = std::clamp(scroll_, 0.0, std::max(0.0, paneContent_ - visible));

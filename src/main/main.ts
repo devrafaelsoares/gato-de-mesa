@@ -28,6 +28,8 @@ import { LinuxEvdevInput } from "../infrastructure/linuxEvdevInput";
 import { MenuWindow } from "./menuWindow";
 import { installedBrowsers, openExtensionsPage } from "./browsers";
 import type { PanelAction, PanelModel } from "../ui/panel";
+import { loadConfig } from "./config";
+import { AppUpdater } from "./updater";
 
 // GNOME/Wayland ignores "always on top" for native Wayland windows; under
 // XWayland it is honoured, and transparency needs ARGB visuals.
@@ -564,8 +566,22 @@ ipcMain.on("menu:update", (_e, patch: Partial<Settings>) =>
     ),
 );
 ipcMain.on("menu:resize", (_e, height: number) => menu.fit(height));
+const config = loadConfig();
+const updater = new AppUpdater(
+    config,
+    () => {
+        menu.send("menu:model", menuModel());
+    },
+    (version) => {
+        cat?.webContents.send("input", { type: "say", text: `Versão v${version} disponível!` });
+    },
+);
+
 ipcMain.on("menu:action", (_e, name: PanelAction) => {
     if (name === "keyControl") return toggleKeyControl();
+    if (name === "checkUpdate") return void updater.check(true);
+    if (name === "installUpdate") return void updater.downloadAndInstall();
+    if (name === "openRelease") return updater.openReleasePage();
     menu.close();
     if (name === "installExtension") openInstaller();
     if (name === "editor") openEditor();
@@ -622,6 +638,7 @@ function menuModel(): PanelModel {
         skins: allSkins(settings),
         devices,
         extension: { connected: extensionConnected() },
+        update: updater.snapshot(),
         can: {
             size: true,
             editor: true,
@@ -656,6 +673,7 @@ app.whenReady().then(() => {
             studyChanged();
             // a break was running when the app closed
             setTimeout(startBreak, 1500);
+            updater.scheduleStartupCheck();
         },
         process.platform === "linux" ? 300 : 0,
     );
