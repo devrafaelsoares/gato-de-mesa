@@ -145,6 +145,7 @@ function cached(file: string, m: number, parse: (bytes: Buffer) => BrowserSessio
   const hit = parsed.get(file);
   if (hit && hit.m === m) return hit.session;
   const session = parse(readFileSync(file));
+  if (parsed.size >= 16) parsed.clear();
   parsed.set(file, { m, session });
   return session;
 }

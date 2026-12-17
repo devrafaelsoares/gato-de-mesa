@@ -31,7 +31,10 @@ void netState(Display* d, Window root, Window w, const char* state, long add) {
 
 XImage* plainImage(Display* d, Visual* v, int w, int h) {
   char* data = static_cast<char*>(std::calloc(static_cast<size_t>(w) * h, 4));
-  return XCreateImage(d, v, 32, ZPixmap, 0, data, w, h, 32, 0);
+  if (!data) return nullptr;
+  XImage* img = XCreateImage(d, v, 32, ZPixmap, 0, data, w, h, 32, 0);
+  if (!img) std::free(data);
+  return img;
 }
 
 void copyInto(XImage* img, const Image& frame) {
@@ -124,6 +127,7 @@ X11Window::~X11Window() {
   if (dpy_) {
     if (gc_) XFreeGC(dpy_, gc_);
     if (win_) XDestroyWindow(dpy_, win_);
+    if (cmap_) XFreeColormap(dpy_, cmap_);
     XCloseDisplay(dpy_);
   }
 }
@@ -194,13 +198,21 @@ void X11Window::createImage() {
     image_ = XShmCreateImage(dpy_, visual_, 32, ZPixmap, nullptr, &shm_, w_, h_);
     if (image_) {
       shm_.shmid = shmget(IPC_PRIVATE, static_cast<size_t>(image_->bytes_per_line) * image_->height, IPC_CREAT | 0600);
-      shm_.shmaddr = image_->data = static_cast<char*>(shmat(shm_.shmid, nullptr, 0));
-      shm_.readOnly = False;
-      if (shm_.shmaddr != reinterpret_cast<char*>(-1) && XShmAttach(dpy_, &shm_)) {
-        XSync(dpy_, False);
-        shmctl(shm_.shmid, IPC_RMID, nullptr);  // freed once both sides detach
-        return;
+      if (shm_.shmid >= 0) {
+        void* addr = shmat(shm_.shmid, nullptr, 0);
+        if (addr != reinterpret_cast<void*>(-1)) {
+          shm_.shmaddr = image_->data = static_cast<char*>(addr);
+          shm_.readOnly = False;
+          if (XShmAttach(dpy_, &shm_)) {
+            XSync(dpy_, False);
+            shmctl(shm_.shmid, IPC_RMID, nullptr);  // freed once both sides detach
+            return;
+          }
+          shmdt(addr);
+        }
+        shmctl(shm_.shmid, IPC_RMID, nullptr);
       }
+      image_->data = nullptr;
       XDestroyImage(image_);
       image_ = nullptr;
     }
