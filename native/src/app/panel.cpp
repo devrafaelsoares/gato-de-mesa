@@ -691,21 +691,21 @@ void SettingsPanel::render(Image& out, double nowMs) {
     const double sc = scale_, right = BODY + PANEL_W, bottom = BODY + panelH;
     const Shader paper = [sc, right, bottom](double px, double py) {
       const double x = px / sc, y = py / sc;
-      auto ch = [](uint32_t c, int s) { return static_cast<double>((c >> s) & 0xff); };
+      auto ch = [](uint32_t rgb, int s) { return static_cast<double>((rgb >> s) & 0xff); };
       double r = ch(MAT, 16), g = ch(MAT, 8), b = ch(MAT, 0);
-      auto over = [&](uint32_t c, double a) {
-        r += (ch(c, 16) - r) * a;
-        g += (ch(c, 8) - g) * a;
-        b += (ch(c, 0) - b) * a;
+      auto over = [&](uint32_t rgb, double a) {
+        r += (ch(rgb, 16) - r) * a;
+        g += (ch(rgb, 8) - g) * a;
+        b += (ch(rgb, 0) - b) * a;
       };
       // 24px tiles: the top half and the left half of each tile, a tan check where they cross
       const double tx = std::fmod(x - BODY, 24), ty = std::fmod(y - BODY, 24);
       if (ty < 12) over(0xdccab3, 0.18);
       if (tx < 12) over(0xdccab3, 0.18);
       // radial-gradient(<w> <h> at corner, color 0%, transparent 70%)
-      auto glow = [&](double cx, double cy, double rw, double rh, uint32_t c) {
+      auto glow = [&](double cx, double cy, double rw, double rh, uint32_t rgb) {
         const double d = std::hypot((x - cx) / rw, (y - cy) / rh);
-        if (d < 0.7) over(c, 0.14 * (1 - d / 0.7));
+        if (d < 0.7) over(rgb, 0.14 * (1 - d / 0.7));
       };
       glow(BODY, bottom, 220, 140, 0xf49386);
       glow(right, BODY, 240, 140, 0xf59b42);

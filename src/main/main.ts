@@ -684,6 +684,7 @@ let quitting = false;
 app.on("before-quit", () => {
     grab.release();
     if (breakTimer) clearTimeout(breakTimer);
+    updater.dispose();
     quitting = true;
     relay?.stop();
     focusBridge.stop();

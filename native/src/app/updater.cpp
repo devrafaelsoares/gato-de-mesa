@@ -739,9 +739,11 @@ void Updater::runDownloadAndInstall() {
     return failInstall("Instalador não encontrado no pacote.");
   }
 
-  std::string binPath = homeDir() + "/.local/bin/gato-de-mesa";
+  const char* envPrefix = std::getenv("PREFIX");
+  std::string prefix = (envPrefix && *envPrefix) ? envPrefix : (homeDir() + "/.local");
+  std::string binPath = prefix + "/bin/gato-de-mesa";
   if (!spawnDetached({"sh", "-c",
-                      "sleep 0.35; \"$1\" >/dev/null 2>&1 && nohup \"$2\" >/dev/null 2>&1 & rm -rf \"$3\"",
+                      "sleep 0.35; sh \"$1\" >/dev/null 2>&1 && nohup \"$2\" >/dev/null 2>&1 & rm -rf \"$3\"",
                       "_", installer, binPath, tmpDir})) {
     cleanupTmp();
     return failInstall("Não foi possível iniciar o instalador.");

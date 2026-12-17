@@ -1193,8 +1193,8 @@ void CatRenderer::render(const Pose& pose, double now, Image& frame) {
     // the hat wobbles on the head; its pompom swings off the tip
     const Mat hat = head * INNER * Mat::around(112, 44, Mat::rotate(hat_));
     xmasSprite(frame, "hat", hat * INNER_INV);
-    const Mat tilt = Mat::translate(-5, 5) * Mat::around(116, 40, Mat::rotate(14));
-    xmasSprite(frame, "hat-pom", hat * tilt * Mat::around(146, 28, Mat::rotate(pom_)) * tilt.inverse() * INNER_INV);
+    const Mat pomTilt = Mat::translate(-5, 5) * Mat::around(116, 40, Mat::rotate(14));
+    xmasSprite(frame, "hat-pom", hat * pomTilt * Mat::around(146, 28, Mat::rotate(pom_)) * pomTilt.inverse() * INNER_INV);
   }
 
   // forelegs, from the shoulders to the paws

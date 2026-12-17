@@ -28,6 +28,7 @@ export class AppUpdater {
   private cachedRelease: GitHubRelease | null = null;
   private busy = false;
   private notifiedVersion: string | null = null;
+  private startupTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly config: UpdaterConfig,
@@ -46,9 +47,18 @@ export class AppUpdater {
 
   /** Schedules a quiet startup check so launch stays instant. */
   scheduleStartupCheck(): void {
-    setTimeout(() => {
+    if (this.startupTimer) clearTimeout(this.startupTimer);
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = null;
       void this.check(false);
     }, this.config.updateStartupDelayMs);
+  }
+
+  dispose(): void {
+    if (this.startupTimer) {
+      clearTimeout(this.startupTimer);
+      this.startupTimer = null;
+    }
   }
 
   async check(manual: boolean): Promise<void> {
