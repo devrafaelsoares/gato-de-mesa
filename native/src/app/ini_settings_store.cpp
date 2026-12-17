@@ -35,6 +35,7 @@ Settings IniSettingsStore::load() {
   std::optional<int> x, y;
   std::optional<std::vector<std::string>> sites;
   while (std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
     const auto eq = line.find('=');
     if (eq == std::string::npos) continue;
     const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
@@ -98,6 +99,8 @@ void IniSettingsStore::save(const Settings& s) {
   {
     std::ofstream f(std::filesystem::u8path(tmp), std::ios::trunc);
     f << out.str();
+    f.flush();
+    if (!f) return;
   }
   std::filesystem::rename(std::filesystem::u8path(tmp), path, ec);
 }
