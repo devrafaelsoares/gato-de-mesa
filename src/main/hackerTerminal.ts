@@ -35,8 +35,9 @@ export class HackerTerminal {
     this.later(show.openAt, () => this.open(cat, show));
     if (onClose) this.later(show.closeTabAt, onClose);
     this.later(show.endAt, () => {
-      this.window?.close();
+      if (this.window && !this.window.isDestroyed()) this.window.close();
       this.window = null;
+      this.timers = [];
       this.send({ type: "distraction", site: site.id, name: site.name });
     });
     return show.closeTabAt;
@@ -45,7 +46,7 @@ export class HackerTerminal {
   stop(): void {
     this.timers.forEach(clearTimeout);
     this.timers = [];
-    this.window?.close();
+    if (this.window && !this.window.isDestroyed()) this.window.close();
     this.window = null;
     this.busyUntil = 0;
   }
@@ -57,6 +58,7 @@ export class HackerTerminal {
   /** Beside the cat, on the side with room, never off the screen */
   private open(cat: BrowserWindow, show: ReturnType<typeof hackerShow>): void {
     if (cat.isDestroyed()) return;
+    if (this.window && !this.window.isDestroyed()) this.window.close();
     const c = cat.getBounds();
     const work = screen.getDisplayMatching(c).workArea;
     const { width, height } = TERMINAL;

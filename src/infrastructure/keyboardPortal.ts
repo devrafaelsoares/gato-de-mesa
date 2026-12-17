@@ -79,19 +79,30 @@ export class KeyboardPortal {
     const path = `${PATH}/request/${sender}/${handle}`;
     const rule = `type='signal',interface='org.freedesktop.portal.Request',member='Response',path='${path}'`;
     await bus.call(new Message({ destination: "org.freedesktop.DBus", path: "/org/freedesktop/DBus", interface: "org.freedesktop.DBus", member: "AddMatch", signature: "s", body: [rule] }));
+    let cleanup = () => {};
     const response = new Promise<Record<string, Variant>>((resolve, reject) => {
-      const timer = setTimeout(() => { bus.removeListener("message", on); reject(new Error("sem resposta")); }, 120_000);
       const on = (msg: Message) => {
         if (msg.path !== path || msg.member !== "Response") return;
-        clearTimeout(timer);
-        bus.removeListener("message", on);
+        cleanup();
         const [code, results] = msg.body as [number, Record<string, Variant>];
         if (code === 0) resolve(results);
         else reject(new Error(code === 1 ? "recusado" : "falhou"));
       };
+      const timer = setTimeout(() => { cleanup(); reject(new Error("sem resposta")); }, 120_000);
+      cleanup = () => {
+        clearTimeout(timer);
+        bus.removeListener("message", on);
+      };
       bus.on("message", on);
     });
-    await bus.call(new Message({ destination: DEST, path: PATH, interface: REMOTE, member, signature, body: body(new Variant("s", handle)) }));
-    return response;
+    try {
+      await bus.call(new Message({ destination: DEST, path: PATH, interface: REMOTE, member, signature, body: body(new Variant("s", handle)) }));
+      return await response;
+    } catch (err) {
+      cleanup();
+      throw err;
+    } finally {
+      bus.call(new Message({ destination: "org.freedesktop.DBus", path: "/org/freedesktop/DBus", interface: "org.freedesktop.DBus", member: "RemoveMatch", signature: "s", body: [rule] })).catch(() => {});
+    }
   }
 }
