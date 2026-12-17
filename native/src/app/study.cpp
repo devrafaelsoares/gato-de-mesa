@@ -341,18 +341,21 @@ void Study::watch() {
         found.push_back(*t);
   if (found.empty()) return;
   const auto front = std::find_if(found.begin(), found.end(), [&](const Target& t) { return siteInFront(t); });
+  // the cat only acts on the tab the person is looking at: tabs in the back are left alone
+  // until they come to the front
+  if (front == found.end()) return;
   const bool portalReady = usePortal_ && portal_.state() == KeyboardPortal::State::Ready;
   const bool canClose = closeTab_ || portalReady;
   // a site just came to the front and the cat can close it: act right away; otherwise only nag now and then
-  const bool canActNow = front != found.end() && !host_.catHasFocus() && canClose;
+  const bool canActNow = !host_.catHasFocus() && canClose;
   if (!canActNow && wallMs() - lastNag_ < NAG_EVERY_MS) return;
   lastNag_ = wallMs();
-  const Target site = front != found.end() ? *front : found.front();
+  const Target site = *front;
   {
     double age = -1;
     for (const auto& b : sessions)
       if (b.front) { const auto t = matchUrl(*b.front, s.blockedSites); if (t && t->domain == site.domain) age = (wallMs() - b.writtenAt) / 1000; }
-    trace(site.domain + ": aberto; na frente=" + (front != found.end() ? "sim" : "nao") + " (sessao gravada ha " + std::to_string(static_cast<int>(age)) +
+    trace(site.domain + ": na frente (sessao gravada ha " + std::to_string(static_cast<int>(age)) +
           " s; vale ate " + std::to_string(static_cast<int>(FRONT_FRESH_MS / 1000)) + " s), extensao=" + (closeTab_ ? "x11/win" : "nao") +
           ", portal=" + std::to_string(static_cast<int>(portal_.state())) + " (2=pronto), gato com foco=" + (host_.catHasFocus() ? "sim" : "nao"));
   }
@@ -364,8 +367,7 @@ void Study::watch() {
   // Ctrl+W lands on whatever is in front: only with the blocked tab in front of a browser and the
   // keyboard not on the cat, checked again right before pressing
   if (!siteInFront(site) || host_.catHasFocus()) {
-    trace("  -> so o show: a aba nao esta comprovadamente na frente");
-    host_.hack(site, CloseMode::Front, nullptr);
+    trace("  -> nada: a aba saiu da frente, ou o teclado esta no gato");
     return;
   }
   trace("  -> show com Ctrl+W");

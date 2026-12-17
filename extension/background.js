@@ -20,8 +20,24 @@ const state = () => chrome.storage.local.get(DEFAULTS);
 /** Abas já levando patada: evita dois tapas na mesma aba (onUpdated dispara várias vezes) */
 const swatting = new Set();
 
+/**
+ * A aba está na frente da pessoa? Ativa na janela dela, numa janela que não está minimizada.
+ * O gato só mexe na aba que a pessoa está vendo: as de trás ficam quietas até virem para a frente.
+ */
+async function inView(tabId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.active) return false;
+    const win = await chrome.windows.get(tab.windowId);
+    return win.state !== "minimized";
+  } catch {
+    return false; // a aba ou a janela sumiu
+  }
+}
+
 async function guard(tabId, url, windowId) {
   if (!url || swatting.has(tabId)) return;
+  if (!(await inView(tabId))) return;
   const { focus, sites } = await state();
   // vale o foco ligado aqui no popup ou o modo estudo ligado no menu do gato (com a lista de sites do gato)
   const own = focusActive(focus);
@@ -78,9 +94,9 @@ async function countClosed() {
   await chrome.storage.local.set({ closed: { day, count: closed.day === day ? closed.count + 1 : 1 } });
 }
 
-/** Ao começar o foco, o gato passa pelas abas que já estavam abertas */
+/** Ao começar o foco (e de tempos em tempos), o gato olha a aba da frente de cada janela */
 async function sweepOpenTabs() {
-  for (const tab of await chrome.tabs.query({})) guard(tab.id, tab.url, tab.windowId);
+  for (const tab of await chrome.tabs.query({ active: true })) guard(tab.id, tab.url, tab.windowId);
 }
 
 /** O modo estudo do app (menu do gato) está ligado, e com quais sites? Lembrado por uns segundos para não perguntar a cada evento */
@@ -110,7 +126,16 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   } catch { /* a aba sumiu */ }
 });
 
-// a cada 30 s, se o modo estudo do app estiver ligado, passa pelas abas abertas
+// voltar para uma janela também conta: o gato confere a aba da frente dela
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, windowId });
+    if (tab) guard(tab.id, tab.url, tab.windowId);
+  } catch { /* a janela sumiu */ }
+});
+
+// a cada 30 s, se o modo estudo do app estiver ligado, olha a aba da frente de cada janela
 chrome.alarms.create(APP_ALARM, { periodInMinutes: 0.5 });
 // recém-instalada (ou o navegador acabou de abrir): avisa o gato na hora, e o instalador do app mostra ✓
 chrome.runtime.onInstalled.addListener(() => { appStudy(); });

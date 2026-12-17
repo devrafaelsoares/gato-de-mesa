@@ -199,23 +199,25 @@ const study = new StudyWatcher(
         if (Date.now() - extensionSeen < 75_000) return;
         if (Date.now() - pressedAt < CLOSE_SETTLES_MS && !browserCaughtUp()) return;
         const front = sites.find(siteInFront);
+        // the cat only acts on the tab the person is looking at: tabs in the back are left alone
+        // until they come to the front
+        if (front === undefined) return;
         // a social tab just came to the front and the cat can close it: act right away;
-        // otherwise (open in the back, or no way to close it) only nag now and then
+        // otherwise (no way to close it) only nag now and then
         const canActNow =
-            front !== undefined &&
             !catHasFocus() &&
             (closeTab !== null || (usePortal && portal.ready));
         if (!canActNow && Date.now() - lastNag < NAG_EVERY_MS) return;
         lastNag = Date.now();
-        const site = front ?? sites[0];
+        const site = front;
         // Ctrl+W lands on whatever is in front: only with the blocked tab in front of a browser and the
         // keyboard not on the cat, checked again right before pressing
         if (closeTab) {
-            if (!siteInFront(site) || catHasFocus()) return void hacker.play(cat, site, "front");
+            if (!siteInFront(site) || catHasFocus()) return;
             return void hacker.play(cat, site, "keyboard", () => pressCtrlW(() => closeTab(blockedInFront() ?? site)));
         }
         if (usePortal && portal.ready) {
-            if (!siteInFront(site) || catHasFocus()) return void hacker.play(cat, site, "front");
+            if (!siteInFront(site) || catHasFocus()) return;
             // checked again right before pressing: the tab must still be in front and the keyboard not on the cat
             return void hacker.play(cat, site, "keyboard", () => pressCtrlW(() => void portal.closeTabInFront().catch(() => {})));
         }
