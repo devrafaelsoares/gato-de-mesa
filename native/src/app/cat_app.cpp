@@ -16,6 +16,8 @@ namespace {
 // A click is not a drag: the cat is only "picked up" once the pointer really moves
 constexpr double PICK_UP_PX = 5;
 constexpr double CURSOR_POLL_MS = 120;
+// asleep, a late look at the cursor costs nothing: it only wakes the program less often on a weak PC
+constexpr double CURSOR_POLL_ASLEEP_MS = 500;
 // Frames per second the cat needs: smooth while active, slow while resting
 constexpr double BUSY_MS = 1000.0 / 60, IDLE_MS = 1000.0 / 10, ASLEEP_MS = 1000.0 / 6;
 // falling snow needs a few more frames than a resting cat
@@ -282,7 +284,7 @@ double CatApp::tick(double nowMs) {
 
   // where the platform reports the real pointer, use it to correct the estimate
   if (nowMs >= nextCursorPoll_) {
-    nextCursorPoll_ = nowMs + CURSOR_POLL_MS;
+    nextCursorPoll_ = nowMs + (renderer_.pace() == Pace::Asleep ? CURSOR_POLL_ASLEEP_MS : CURSOR_POLL_MS);
     const auto c = window_.cursor();
     if (c && (!lastCursor_ || c->x != lastCursor_->x || c->y != lastCursor_->y)) relay_.syncPointer(*c, nowMs);
     lastCursor_ = c;
