@@ -197,6 +197,11 @@ void fill(Image& dst, const Path& path, uint32_t color, const Mask* mask, const 
   const int x1 = std::min(dst.w - 1, static_cast<int>(std::ceil(maxX)));
   if (x0 > x1 || y0 > y1) return;
 
+  // active edge list: the scan lines only go down, so each line looks at the edges that cross it,
+  // not at every edge of the shape (strokes put a 40-edge circle on each of their points)
+  std::sort(edges.begin(), edges.end(), [](const Edge& a, const Edge& b) { return a.y0 < b.y0; });
+  size_t next = 0;
+  std::vector<const Edge*> active;
   std::vector<float> cov(dst.w, 0.f);
   std::vector<std::pair<double, int>> hits;
   for (int y = y0; y <= y1; y++) {
@@ -204,9 +209,11 @@ void fill(Image& dst, const Path& path, uint32_t color, const Mask* mask, const 
     bool any = false;
     for (int s = 0; s < SUBSAMPLES; s++) {
       const double sy = y + (s + 0.5) / SUBSAMPLES;
+      while (next < edges.size() && edges[next].y0 <= sy) active.push_back(&edges[next++]);
+      active.erase(std::remove_if(active.begin(), active.end(), [sy](const Edge* e) { return e->y1 <= sy; }), active.end());
       hits.clear();
-      for (const auto& e : edges)
-        if (sy >= e.y0 && sy < e.y1) hits.push_back({e.x0 + (sy - e.y0) * (e.x1 - e.x0) / (e.y1 - e.y0), e.dir});
+      for (const Edge* e : active)
+        hits.push_back({e->x0 + (sy - e->y0) * (e->x1 - e->x0) / (e->y1 - e->y0), e->dir});
       if (hits.size() < 2) continue;
       std::sort(hits.begin(), hits.end());
       int wind = 0;
