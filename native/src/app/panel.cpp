@@ -563,12 +563,23 @@ double SettingsPanel::sites(Ctx& c, double y) {
                           : hint(c, y, problem_, PROBLEM);
 }
 
+// The updater card at the bottom. Only fonts the panel ships are used (400: 12, 13; 600: 13, 14):
+// a missing one draws nothing and measures 0, which squeezed the button into a dot.
+namespace {
+constexpr double CARD_PAD = 12, CARD_BTN_H = 30;
+std::string updaterError(const UpdateInfo& u) { return u.error.empty() ? "Não foi possível verificar a atualização." : u.error; }
+}  // namespace
+
 double SettingsPanel::footerUpdaterHeight() const {
-  switch (model_.update.status) {
-    case UpdateStatus::Available: return 46 + 8;
-    case UpdateStatus::Downloading: return 40 + 8;
-    case UpdateStatus::Error: return 48 + 8;
-    default: return 32 + 8;
+  const UpdateInfo& u = model_.update;
+  switch (u.status) {
+    case UpdateStatus::Available: return 60 + 8;
+    case UpdateStatus::Downloading: return 50 + 8;
+    case UpdateStatus::Error: {
+      const double lines = static_cast<double>(std::max<size_t>(1, wrap(400, 12, updaterError(u), WIDTH - 2 * CARD_PAD).size()));
+      return 10 + lines * 12 * LINE + 6 + 22 + 8 + 8;
+    }
+    default: return 38 + 8;
   }
 }
 
@@ -583,56 +594,60 @@ double SettingsPanel::footer(Ctx& c, double y) {
     c.fill(Path().roundRect(LEFT, y, WIDTH, boxH, 12), P(border));
     c.fill(Path().roundRect(LEFT + 1.5, y + 1.5, WIDTH - 3, boxH - 3, 10.5), P(bg, bgAlpha));
   };
+  // a small text button with a soft pill on hover, right-aligned or after another one
+  auto link = [&](const std::string& id, double x, double top, const std::string& label, std::function<void()> click) {
+    const double w = measure(600, 13, label) + 16, h = 22;
+    hits_.push_back({id, x, top, w, h, std::move(click)});
+    if (hover_ == id) c.fill(Path().roundRect(x, top, w, h, h / 2), P(CAP_HOVER));
+    if (c.img) text(*c.img, 600, 13, x + 8, top, h, label, INK);
+    return w;
+  };
+  const double right = LEFT + WIDTH - CARD_PAD;
+
   if (u.status == UpdateStatus::Available && !u.latestVersion.empty()) {
     cardBox(0xc1d4af, 0xeef4e6);
-    const double btnW = measure(700, 12, "Atualizar") + 20;
-    if (c.img) {
-      text(*c.img, 700, 13, LEFT + 10, y + 6, 16, "Nova versão v" + u.latestVersion, INK);
-      text(*c.img, 400, 11, LEFT + 10, y + 24, 14, "Atual: v" + u.currentVersion, MUTED);
-    }
-    cap(c, "update-install", LEFT + WIDTH - btnW - 8, y + (boxH - 28) / 2.0, btnW, 28, "Atualizar", false,
+    const double btnW = measure(600, 14, "Atualizar") + 28;
+    // the cap's 3 px side sits under it: centre the key and its side together
+    cap(c, "update-install", right - btnW, y + (boxH - CARD_BTN_H - 3) / 2, btnW, CARD_BTN_H, "Atualizar", false,
         [this] { if (on_.installUpdate) on_.installUpdate(); });
+    if (c.img) {
+      const double top = y + (boxH - (14 + 12) * LINE) / 2;
+      text(*c.img, 600, 14, LEFT + CARD_PAD, top, 14 * LINE, "Nova versão v" + u.latestVersion, OK);
+      text(*c.img, 400, 12, LEFT + CARD_PAD, top + 14 * LINE, 12 * LINE, "Você está na v" + u.currentVersion, MUTED);
+    }
   } else if (u.status == UpdateStatus::Downloading) {
-    cardBox(MAT_DEEP, 0xfffdf8, 0.72);
+    cardBox(0xe6dccb, 0xfffdf8, 0.85);
     const int pct = std::clamp(u.progress, 0, 100);
     if (c.img) {
-      text(*c.img, 400, 12, LEFT + 10, y + 7, 15, "Baixando v" + u.latestVersion + "...", MUTED);
       const std::string pctStr = std::to_string(pct) + "%";
-      text(*c.img, 700, 12, LEFT + WIDTH - 10 - measure(700, 12, pctStr), y + 7, 15, pctStr, INK);
-      const double barW = WIDTH - 20;
-      c.fill(Path().roundRect(LEFT + 10, y + 26, barW, 6, 3), P(MAT_DEEP));
-      if (pct > 0) c.fill(Path().roundRect(LEFT + 10, y + 26, barW * pct / 100.0, 6, 3), P(OK));
+      text(*c.img, 400, 13, LEFT + CARD_PAD, y + 9, 13 * LINE, "Baixando a v" + u.latestVersion + "...", MUTED);
+      text(*c.img, 600, 13, right - measure(600, 13, pctStr), y + 9, 13 * LINE, pctStr, INK);
+      const double barW = WIDTH - 2 * CARD_PAD;
+      c.fill(Path().roundRect(LEFT + CARD_PAD, y + 34, barW, 6, 3), P(0xede3d3));
+      if (pct > 0) c.fill(Path().roundRect(LEFT + CARD_PAD, y + 34, std::max(6.0, barW * pct / 100.0), 6, 3), P(OK));
     }
   } else if (u.status == UpdateStatus::Error) {
     cardBox(0xebbfb7, 0xfceae6);
-    if (c.img) {
-      const std::string err = u.error.empty() ? "Erro ao verificar atualização." : u.error;
-      text(*c.img, 400, 11, LEFT + 10, y + 6, 14, err, PROBLEM);
+    double top = y + 10;
+    for (const auto& line : wrap(400, 12, updaterError(u), WIDTH - 2 * CARD_PAD)) {
+      if (c.img) text(*c.img, 400, 12, LEFT + CARD_PAD, top, 12 * LINE, line, PROBLEM);
+      top += 12 * LINE;
     }
-    const double rW = measure(700, 11, "Tentar de novo") + 12;
-    const double sW = measure(700, 11, "Abrir site") + 12;
-    hits_.push_back({"update-retry", LEFT + 6, y + 24, rW, 18, [this] { if (on_.checkUpdate) on_.checkUpdate(); }});
-    hits_.push_back({"update-site", LEFT + 10 + rW, y + 24, sW, 18, [this] { if (on_.openRelease) on_.openRelease(); }});
-    if (hover_ == "update-retry") c.fill(Path().roundRect(LEFT + 6, y + 24, rW, 18, 6), P(MAT_DEEP));
-    if (hover_ == "update-site") c.fill(Path().roundRect(LEFT + 10 + rW, y + 24, sW, 18, 6), P(MAT_DEEP));
-    if (c.img) {
-      text(*c.img, 700, 11, LEFT + 12, y + 26, 14, "Tentar de novo", INK);
-      text(*c.img, 700, 11, LEFT + 16 + rW, y + 26, 14, "Abrir site", INK);
-    }
+    top += 6;
+    const double w = link("update-retry", LEFT + CARD_PAD - 8, top, "Tentar de novo", [this] { if (on_.checkUpdate) on_.checkUpdate(); });
+    link("update-site", LEFT + CARD_PAD - 8 + w + 4, top, "Abrir site", [this] { if (on_.openRelease) on_.openRelease(); });
   } else {
-    cardBox(MAT_DEEP, 0xfffdf8, 0.72);
+    cardBox(0xe6dccb, 0xfffdf8, 0.85);
     std::string msg;
-    if (u.status == UpdateStatus::Checking) msg = "v" + u.currentVersion + " · Verificando...";
-    else if (u.status == UpdateStatus::Installing) msg = "Instalando atualização...";
+    if (u.status == UpdateStatus::Checking) msg = "Procurando atualização...";
+    else if (u.status == UpdateStatus::Installing) msg = "Instalando a v" + u.latestVersion + "...";
     else if (u.status == UpdateStatus::UpToDate) msg = "Tudo atualizado · v" + u.currentVersion;
     else msg = "Versão " + u.currentVersion;
-    if (c.img) text(*c.img, 400, 12, LEFT + 10, y + 8, 15, msg, MUTED);
+    if (c.img) text(*c.img, 400, 13, LEFT + CARD_PAD, y + (boxH - 13 * LINE) / 2, 13 * LINE, msg, MUTED);
     if (u.status != UpdateStatus::Checking && u.status != UpdateStatus::Installing) {
-      const double bW = measure(700, 12, "Verificar") + 12;
-      const double bx = LEFT + WIDTH - 6 - bW;
-      hits_.push_back({"update-check", bx, y + 5, bW, 22, [this] { if (on_.checkUpdate) on_.checkUpdate(); }});
-      if (hover_ == "update-check") c.fill(Path().roundRect(bx, y + 5, bW, 22, 6), P(MAT_DEEP));
-      if (c.img) text(*c.img, 700, 12, bx + 6, y + 8, 15, "Verificar", INK);
+      const std::string label = "Verificar";
+      const double w = measure(600, 13, label) + 16;
+      link("update-check", right + 8 - w, y + (boxH - 22) / 2, label, [this] { if (on_.checkUpdate) on_.checkUpdate(); });
     }
   }
   y += boxH + 8;
