@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
   std::signal(SIGUSR1, [](int) { callBackRequested = 1; });
   std::signal(SIGINT, [](int) { stopRequested = 1; });
   std::signal(SIGTERM, [](int) { stopRequested = 1; });
-  std::signal(SIGCHLD, SIG_IGN);  // notify-send reaps itself
+  // SIGCHLD keeps its default: every child is reaped (spawnDetached forks twice, popen has pclose),
+  // and ignoring it would make waitpid fail, so the updater would take a failed curl or tar for success
 
   const std::string assets = findAssets();
   X11Window window(assets);

@@ -742,8 +742,10 @@ void Updater::runDownloadAndInstall() {
   const std::string envPrefix = env("PREFIX");
   std::string prefix = envPrefix.empty() ? (homeDir() + "/.local") : envPrefix;
   std::string binPath = prefix + "/bin/gato-de-mesa";
+  // the braces matter: without them "a && b & c" runs the install in the background
+  // and the cleanup at once, deleting the installer before it starts
   if (!spawnDetached({"sh", "-c",
-                      "sleep 0.35; sh \"$1\" >/dev/null 2>&1 && nohup \"$2\" >/dev/null 2>&1 & rm -rf \"$3\"",
+                      "sleep 0.35; sh \"$1\" >/dev/null 2>&1 && { nohup \"$2\" >/dev/null 2>&1 & }; rm -rf \"$3\"",
                       "_", installer, binPath, tmpDir})) {
     cleanupTmp();
     return failInstall("Não foi possível iniciar o instalador.");

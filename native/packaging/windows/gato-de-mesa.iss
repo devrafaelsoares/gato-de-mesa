@@ -79,6 +79,8 @@ Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#AppExe}"; Parameters: "--instalar"; Description: "{cm:OpenInstaller}"; Flags: nowait postinstall skipifsilent unchecked
+; an update from inside the app runs this installer with /SILENT after the cat has closed: open it again
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
 ; the cat goes away before its files do
