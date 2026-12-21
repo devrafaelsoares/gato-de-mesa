@@ -2,8 +2,10 @@
 
 #include <fcntl.h>
 #include <linux/input.h>
+#include <sys/inotify.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <fstream>
@@ -56,12 +58,25 @@ std::vector<Listed> listDevices() {
 
 void EvdevInput::start(Emit emit) {
   emit_ = std::move(emit);
+  // a keyboard or mouse plugged in later (USB, Bluetooth reconnecting, back from suspend) gets a new
+  // node here; udev grants access to it a moment after creating it, hence IN_ATTRIB as well
+  watch_ = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+  if (watch_ >= 0 && inotify_add_watch(watch_, "/dev/input", IN_CREATE | IN_ATTRIB) < 0) {
+    close(watch_);
+    watch_ = -1;
+  }
+  openNew();
+}
+
+/** Opens the keyboards and pointers in the kernel's list that are not open yet */
+void EvdevInput::openNew() {
   static const std::regex kinds("\\b(kbd|mouse[0-9]+)\\b"), event("event[0-9]+");
   for (const auto& d : listDevices()) {
     std::smatch m;
     if (!std::regex_search(d.handlers, kinds) || !std::regex_search(d.handlers, m, event)) continue;
     Device dev;
     dev.path = "/dev/input/" + m.str();
+    if (std::any_of(devices_.begin(), devices_.end(), [&](const auto& open) { return open.second.path == dev.path; })) continue;
     dev.name = d.name;
     dev.builtInKeyboard = matches(d.name, BUILT_IN_KEYBOARD);
     dev.builtInPointer = matches(d.name, BUILT_IN_POINTER);
@@ -85,10 +100,13 @@ void EvdevInput::start(Emit emit) {
 void EvdevInput::stop() {
   for (auto& [fd, d] : devices_) close(fd);
   devices_.clear();
+  if (watch_ >= 0) close(watch_);
+  watch_ = -1;
 }
 
 std::vector<int> EvdevInput::fds() const {
   std::vector<int> list;
+  if (watch_ >= 0) list.push_back(watch_);
   for (const auto& [fd, d] : devices_) list.push_back(fd);
   return list;
 }
@@ -121,6 +139,14 @@ void EvdevInput::noteDevice(Device& d, const RawInput& input) {
 }
 
 void EvdevInput::readable(int fd) {
+  if (fd == watch_) {
+    // what changed does not matter: drain the queue and look at the list again
+    alignas(inotify_event) char buf[4096];
+    bool changed = false;
+    while (read(watch_, buf, sizeof buf) > 0) changed = true;
+    if (changed) openNew();
+    return;
+  }
   auto it = devices_.find(fd);
   if (it == devices_.end()) return;
   Device& d = it->second;

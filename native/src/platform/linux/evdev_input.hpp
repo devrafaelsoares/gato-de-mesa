@@ -31,6 +31,7 @@ class EvdevInput : public InputSource {
     bool builtInKeyboard = false, builtInPointer = false;  // laptop parts
     struct { bool active = false; bool hasX = false, hasY = false; int x = 0, y = 0; } touch;
   };
+  void openNew();
   bool hasKey(const Device& d, int code) const;
   void noteDevice(Device& d, const RawInput& input);
   bool travelled(const std::string& path, double step, double needed);
@@ -38,6 +39,7 @@ class EvdevInput : public InputSource {
   std::function<void(const std::string&)> onDenied_;
   Emit emit_;
   std::map<int, Device> devices_;  // by fd
+  int watch_ = -1;                 // inotify on /dev/input: devices plugged in after start
   std::string activeKeyboard_, activePointer_;
   struct { std::string path; double distance = 0, since = 0; } travel_;
   double lastKeyAt_ = -1e9;

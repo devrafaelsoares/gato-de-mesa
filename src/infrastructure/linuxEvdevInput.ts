@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, watch, type FSWatcher } from "node:fs";
 import type { InputSource, RawInput } from "../application/ports";
 
 // struct input_event: timeval + u16 type + u16 code + s32 value
@@ -35,7 +35,9 @@ const KEY_F1 = 59, KEY_KP0 = 82, KEY_FN = 464;
  * Also tells which keyboard and pointer are being used right now.
  */
 export class LinuxEvdevInput implements InputSource {
-  private readers: ChildProcess[] = [];
+  private readers = new Map<string, ChildProcess>();  // by device path
+  private watcher: FSWatcher | null = null;
+  private rescan: ReturnType<typeof setTimeout> | null = null;
   private active = { keyboard: "", pointer: "" };
   private travel = { path: "", distance: 0, since: 0 };
   private lastKeyAt = 0;
@@ -43,12 +45,30 @@ export class LinuxEvdevInput implements InputSource {
   constructor(private readonly onDenied: (device: string) => void) {}
 
   start(emit: (input: RawInput) => void): void {
-    for (const device of this.inputDevices()) this.open(device, emit);
+    this.openNew(emit);
+    // a keyboard or mouse plugged in later (USB, Bluetooth reconnecting, back from suspend) gets a new
+    // node here; udev grants access a moment after creating it, so changes are gathered before looking
+    try {
+      this.watcher = watch("/dev/input", () => {
+        if (this.rescan) clearTimeout(this.rescan);
+        this.rescan = setTimeout(() => { this.rescan = null; this.openNew(emit); }, 300);
+      });
+      this.watcher.on("error", () => { this.watcher?.close(); this.watcher = null; });
+    } catch { /* no /dev/input to watch: the devices found at start still work */ }
   }
 
   stop(): void {
+    this.watcher?.close();
+    this.watcher = null;
+    if (this.rescan) clearTimeout(this.rescan);
+    this.rescan = null;
     this.readers.forEach((r) => r.kill());
-    this.readers = [];
+    this.readers.clear();
+  }
+
+  /** Opens the keyboards and pointers in the kernel's list that are not open yet */
+  private openNew(emit: (input: RawInput) => void): void {
+    for (const device of this.inputDevices()) if (!this.readers.has(device.path)) this.open(device, emit);
   }
 
   /** Keyboards and pointers, from the kernel's device list */
@@ -99,10 +119,10 @@ export class LinuxEvdevInput implements InputSource {
     reader.stderr!.on("data", (msg: Buffer) => {
       if (/permiss|denied/i.test(msg.toString())) this.onDenied(device.path);
     });
-    const forget = () => { this.readers = this.readers.filter((r) => r !== reader); };
+    const forget = () => { if (this.readers.get(device.path) === reader) this.readers.delete(device.path); };
     reader.on("error", forget);
     reader.on("close", forget);
-    this.readers.push(reader);
+    this.readers.set(device.path, reader);
   }
 
   /** Whether this pointer has moved far enough, recently enough, to count as in use */
