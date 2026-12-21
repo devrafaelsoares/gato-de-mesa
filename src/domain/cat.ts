@@ -238,6 +238,9 @@ export class CatBrain {
         if (modifier !== undefined) {
           this.chord = { code: modifier, until: t + TAP_MS * 2 };
           this.leftUntil = this.rightUntil = t + TAP_MS * 2;
+          // the tapping paw stays on its key as long as the shortcut lasts: with no key it would drop
+          // somewhere else on the keyboard (right over Enter) while the other paw still holds the modifier
+          this.pawKey[paw] = { code: input.code, until: t + TAP_MS * 2 };
           this.mouseUntil = 0;
         }
         if (ENTER.has(input.code)) {

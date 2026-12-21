@@ -132,6 +132,9 @@ std::optional<Bubble> CatBrain::handle(const CatInput& input) {
       if (modifier) {
         chord_ = Timed{*modifier, t + TAP_MS * 2};
         leftUntil_ = rightUntil_ = t + TAP_MS * 2;
+        // the tapping paw stays on its key as long as the shortcut lasts: with no key it would drop
+        // somewhere else on the keyboard (right over Enter) while the other paw still holds the modifier
+        pawKey_[idx(paw)]->until = t + TAP_MS * 2;
         mouseUntil_ = 0;
       }
       if (ENTER.count(input.code)) {

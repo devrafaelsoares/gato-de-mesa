@@ -524,6 +524,8 @@ export class CatView {
   private readonly keyboard: SVGGElement;
   private readonly touchpad: SVGGElement;
   private keyCenters = new Map<number, Point>();
+  /** Where each paw last pressed a key, for keys the drawn keyboard lacks */
+  private lastKey: Record<Paw, Point | null> = { left: null, right: null };
   private keyboardShape = "";
   private mouseX = MOUSE.x;
 
@@ -649,6 +651,7 @@ export class CatView {
     const drawing = drawKeyboard(features);
     this.keyboard.innerHTML = drawing.markup;
     this.keyCenters = drawing.centers;
+    this.lastKey = { left: null, right: null };
     this.mouseX = drawing.mouseX;
     this.touchpad.setAttribute("transform", `translate(${drawing.mouseX.toFixed(1)} 0)`);
     this.pressedCaps = [];
@@ -944,7 +947,9 @@ export class CatView {
       // in a shortcut the cat's left paw (outer side of the keyboard) holds the modifier
       const code = this.keyFor(paw, pose);
       const key = code === null ? undefined : this.keyCenters.get(code);
-      return key ? { x: key.x, y: key.y - 1 } : { x: REST[paw].x, y: 187 };
+      if (key) return (this.lastKey[paw] = { x: key.x, y: key.y - 1 });
+      // a key the drawn keyboard lacks (volume, media): stay on the last key rather than land on another
+      return this.lastKey[paw] ?? this.toWorld(REST[paw]);
     }
     return this.toWorld(REST[paw]);
   }

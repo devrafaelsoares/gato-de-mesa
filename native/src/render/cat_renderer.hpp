@@ -97,6 +97,8 @@ class CatRenderer {
   KeyboardFeatures features_;
   bool laptop_ = false, touchpad_ = false;
   std::map<int, Pt> keyCenters_;
+  /** Where each paw last pressed a key, for keys the drawn keyboard lacks */
+  mutable std::optional<Pt> lastKey_[2];
   std::vector<Cap> caps_;
   double kbLeft_ = 0, kbRight_ = 0, mouseX_ = 30;
   Image keyboardCache_, deckCache_;

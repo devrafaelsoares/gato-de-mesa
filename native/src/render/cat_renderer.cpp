@@ -362,8 +362,12 @@ Pt CatRenderer::pawTarget(Paw paw, const Pose& pose, double now) const {
     // in a shortcut the cat's left paw (outer side of the keyboard) holds the modifier
     const auto code = keyFor(paw, pose);
     const auto it = code ? keyCenters_.find(*code) : keyCenters_.end();
-    if (it != keyCenters_.end()) return {it->second.x, it->second.y - 1};
-    return {REST[i].x, 187};
+    if (it != keyCenters_.end()) {
+      lastKey_[i] = Pt{it->second.x, it->second.y - 1};
+      return *lastKey_[i];
+    }
+    // a key the drawn keyboard lacks (volume, media): stay on the last key rather than land on another
+    return lastKey_[i] ? *lastKey_[i] : toWorld(REST[i]);
   }
   return toWorld(REST[i]);
 }
@@ -487,6 +491,7 @@ void CatRenderer::step(const Pose& pose, double now, bool firstOfFrame) {
 void CatRenderer::layoutKeyboard() {
   caps_.clear();
   keyCenters_.clear();
+  lastKey_[0] = lastKey_[1] = std::nullopt;
   const KeyboardLayout layout = buildLayout(features_);
   const double cx = PIVOT.x, unit = KB_WIDTH / layout.width;
   const double step = (KB_BOTTOM - KB_TOP - 3) / layout.rows, keyH = step * 0.78;
